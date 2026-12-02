@@ -15,9 +15,14 @@ button.secondary { background: #555; }
 #status { margin-top: 12px; color: #777; font-size: 14px; }
 #error { color: #c00; margin-top: 10px; font-size: 14px; white-space: pre-wrap; }
 
-/* Стили для блока подсказок */
 .hint-box { margin-top: 16px; padding: 16px; background: #eef5ff; border-radius: 8px; border: 1px solid #cce0ff; }
 .hint-box p { margin: 8px 0 0; font-size: 14px; color: #333; line-height: 1.5; }
 
 .info-block { background: #fff; border: 1px solid #e3e3e3; border-radius: 8px; padding: 16px; margin-bottom: 24px; }
 .info-block p { margin: 4px 0; font-size: 15px; color: #333; }
+
+.storyboard-card { background: #fff; border: 1px solid #e3e3e3; border-radius: 8px; padding: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.storyboard-card .content { flex-grow: 1; font-size: 15px; line-height: 1.4; }
+.storyboard-card .content strong { display: block; margin-bottom: 4px; font-size: 13px; color: #666; text-transform: uppercase; }
+.storyboard-card button { margin: 0; padding: 8px 12px; font-size: 12px; width: auto; background: #eee; color: #111; }
+.storyboard-card button:hover { background: #ddd; }
