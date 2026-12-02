@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>CATON — Шаг 1: Выбор товара</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="wizard-step" id="step-1">
+  <h1>CATON — Шаг 1: Товар</h1>
+  <p class="subtitle">Выбери рубрику и товар, чтобы начать.</p>
+
+  <label for="rubric">Рубрика</label>
+  <select id="rubric">
+    <option value="Против стихии">Против стихии</option>
+    <option value="Домашние аномалии">Домашние аномалии</option>
+    <option value="Миссия бытовой важности">Миссия бытовой важности</option>
+    <option value="Избыточная мощность">Избыточная мощность</option>
+    <option value="Сохраняет лицо">Сохраняет лицо</option>
+  </select>
+
+  <label for="product">Название товара</label>
+  <input type="text" id="product" placeholder="Например: гирлянда, термос, плед...">
+
+  <button id="nextBtn" disabled>Перейти к идеям</button>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
