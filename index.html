@@ -2,11 +2,12 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>CATON — Шаг 1: Выбор товара</title>
+<title>CATON — Мастер</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+<!-- ЭКРАН 1: Выбор товара -->
 <div class="wizard-step" id="step-1">
   <h1>CATON — Шаг 1: Товар</h1>
   <p class="subtitle">Выбери рубрику и товар, чтобы начать.</p>
@@ -26,6 +27,26 @@
   <button id="nextBtn" disabled>Перейти к идеям</button>
 </div>
 
+<!-- ЭКРАН 2: Генерация идей (скрыт по умолчанию) -->
+<div class="wizard-step" id="step-2" style="display: none;">
+  <h1>CATON — Шаг 2: Идеи</h1>
+  <p class="subtitle">Товар: <strong id="displayProduct"></strong></p>
+
+  <button id="genBtn">Сгенерировать идеи</button>
+  <button id="refreshBtn" class="secondary" disabled>Обновить</button>
+
+  <div id="status"></div>
+  <div id="error"></div>
+
+  <div id="ideas"></div>
+
+  <label for="customIdea">Свой вариант (если ничего не подошло)</label>
+  <input type="text" id="customIdea" placeholder="Впиши свою идею">
+  
+  <button id="backBtn" class="secondary" style="margin-top: 24px;">Назад к товару</button>
+</div>
+
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
