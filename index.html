@@ -7,6 +7,7 @@
 </head>
 <body>
 
+<!-- ЭКРАН 1 -->
 <div class="wizard-step" id="step-1">
   <h1>CATON — Шаг 1: Товар</h1>
   <p class="subtitle">Выбери рубрику, найди товар в Озоне и заполни данные.</p>
@@ -42,6 +43,7 @@
   <button id="nextBtn" disabled>Сохранить и перейти к идеям</button>
 </div>
 
+<!-- ЭКРАН 2 -->
 <div class="wizard-step" id="step-2" style="display: none;">
   <h1>CATON — Шаг 2: Идеи</h1>
   <div class="info-block">
@@ -60,7 +62,26 @@
   <label for="customIdea">Свой вариант (если ничего не подошло)</label>
   <input type="text" id="customIdea" placeholder="Впиши свою идею">
   
-  <button id="backBtn" class="secondary" style="margin-top: 24px;">Назад к товару</button>
+  <button id="toStoryboardBtn" style="margin-top: 24px;" disabled>Перейти к раскадровке</button>
+  <button id="backBtn" class="secondary" style="margin-top: 12px;">Назад к товару</button>
+</div>
+
+<!-- ЭКРАН 3 -->
+<div class="wizard-step" id="step-3" style="display: none;">
+  <h1>CATON — Шаг 3: Раскадровка</h1>
+  <div class="info-block">
+    <p><strong>Идея:</strong> <span id="displayIdea"></span></p>
+  </div>
+
+  <button id="genStoryboardBtn">Сделать раскадровку</button>
+  
+  <div id="storyboard-status" style="margin-top: 12px; color: #777; font-size: 14px;"></div>
+  <div id="storyboard-error" style="color: #c00; margin-top: 10px; font-size: 14px;"></div>
+  
+  <div id="storyboard" style="margin-top: 24px;"></div>
+
+  <button id="approveStoryboardBtn" style="display: none; margin-top: 24px;">Утвердить раскадровку</button>
+  <button id="backToIdeasBtn" class="secondary" style="margin-top: 12px;">Назад к идеям</button>
 </div>
 
 <script src="config.js"></script>
