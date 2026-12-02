@@ -1,12 +1,75 @@
-// --- ЭЛЕМЕНТЫ СТРАНИЦЫ ---
+let productsData = null;
+let currentData = { rubric: '', product: '', article: '', link: '', adlink: '' };
+
+// --- ЗАГРУЗКА ДАННЫХ ---
+async function loadProducts() {
+  try {
+    const res = await fetch('products.json');
+    productsData = await res.json();
+  } catch (e) {
+    console.error('Не удалось загрузить products.json', e);
+  }
+}
+loadProducts();
+
+// --- ЭЛЕМЕНТЫ ШАГА 1 ---
+const rubricSelect = document.getElementById('rubric');
+const hintText = document.getElementById('hint-text');
 const productInput = document.getElementById('product');
+const articleInput = document.getElementById('article');
+const linkInput = document.getElementById('link');
+const adlinkInput = document.getElementById('adlink');
 const nextBtn = document.getElementById('nextBtn');
+
+// Обновление подсказок при выборе рубрики
+rubricSelect.addEventListener('change', () => {
+  const month = new Date().getMonth() + 1; // 1-12
+  const rubric = rubricSelect.value;
+  
+  if (productsData && productsData[month] && productsData[month][rubric]) {
+    const items = productsData[month][rubric];
+    hintText.innerHTML = items.map(i => `• ${i}`).join('<br>');
+  } else {
+    hintText.textContent = "Для этого месяца список еще не добавлен. Ищи по своему вкусу!";
+  }
+});
+
+// Проверка заполнения всех полей для активации кнопки
+function checkForm() {
+  const isFilled = productInput.value.trim() && articleInput.value.trim() && linkInput.value.trim() && adlinkInput.value.trim();
+  nextBtn.disabled = !isFilled;
+}
+
+[productInput, articleInput, linkInput, adlinkInput].forEach(el => {
+  el.addEventListener('input', checkForm);
+});
+
+// --- ПЕРЕХОД К ШАГУ 2 ---
 const step1 = document.getElementById('step-1');
 const step2 = document.getElementById('step-2');
 const displayProduct = document.getElementById('displayProduct');
 const backBtn = document.getElementById('backBtn');
 
-// Элементы для идей
+nextBtn.addEventListener('click', () => {
+  currentData = {
+    rubric: rubricSelect.value,
+    product: productInput.value.trim(),
+    article: articleInput.value.trim(),
+    link: linkInput.value.trim(),
+    adlink: adlinkInput.value.trim()
+  };
+  
+  displayProduct.textContent = currentData.product;
+  step1.style.display = 'none';
+  step2.style.display = 'block';
+});
+
+backBtn.addEventListener('click', () => {
+  step2.style.display = 'none';
+  step1.style.display = 'block';
+});
+
+// --- ЛОГИКА ИДЕЙ (БЕЗ ИЗМЕНЕНИЙ) ---
 const genBtn = document.getElementById('genBtn');
 const refreshBtn = document.getElementById('refreshBtn');
 const statusEl = document.getElementById('status');
@@ -31,36 +94,15 @@ const SHORT_BIBLE = `
 - Бытовая вещь с ненормальной силой.
 `;
 
-// --- ЛОГИКА ШАГА 1 ---
-productInput.addEventListener('input', () => {
-  nextBtn.disabled = productInput.value.trim() === '';
-});
-
-nextBtn.addEventListener('click', () => {
-  displayProduct.textContent = productInput.value.trim();
-  step1.style.display = 'none';
-  step2.style.display = 'block';
-});
-
-backBtn.addEventListener('click', () => {
-  step2.style.display = 'none';
-  step1.style.display = 'block';
-});
-
-
-// --- ЛОГИКА ШАГА 2 (Идеи) ---
 async function fetchIdeas() {
-  const rubric = document.getElementById("rubric").value;
-  const product = productInput.value.trim();
-
   errorEl.textContent = "";
   statusEl.textContent = "Генерирую идеи…";
   genBtn.disabled = true;
   refreshBtn.disabled = true;
 
   const prompt = `${SHORT_BIBLE}
-Рубрика: ${rubric}.
-Товар: ${product}.
+Рубрика: ${currentData.rubric}.
+Товар: ${currentData.product}.
 
 Твоя задача: придумать 5 коротких идей для поста.
 Каждая идея — не более 3–6 слов. Это должна быть КОНКРЕТНАЯ ВИЗУАЛЬНАЯ СЦЕНА с абсурдным преувеличением.
@@ -101,10 +143,7 @@ async function fetchIdeas() {
       })
     });
 
-    if (!res.ok) {
-      const t = await res.text();
-      throw new Error(`HTTP ${res.status}: ${t}`);
-    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
     const data = await res.json();
     const text = data.choices?.[0]?.message?.content || "";
@@ -127,10 +166,8 @@ async function fetchIdeas() {
 
 function renderIdeas(ideas) {
   ideasEl.innerHTML = "";
-  if (!ideas.length) {
-    ideasEl.innerHTML = "<p>Пусто. Попробуй обновить.</p>";
-    return;
-  }
+  if (!ideas.length) return ideasEl.innerHTML = "<p>Пусто.</p>";
+  
   ideas.forEach((idea, i) => {
     const label = document.createElement("label");
     label.className = "idea";
@@ -138,12 +175,7 @@ function renderIdeas(ideas) {
     radio.type = "radio";
     radio.name = "idea";
     radio.value = idea;
-    radio.id = "idea_" + i;
-    
-    radio.addEventListener("change", () => {
-      customIdeaInput.value = "";
-    });
-    
+    radio.addEventListener("change", () => customIdeaInput.value = "");
     const span = document.createElement("span");
     span.textContent = idea;
     label.appendChild(radio);
@@ -154,7 +186,6 @@ function renderIdeas(ideas) {
 
 genBtn.addEventListener("click", fetchIdeas);
 refreshBtn.addEventListener("click", fetchIdeas);
-
 customIdeaInput.addEventListener("input", () => {
   document.querySelectorAll('input[name="idea"]').forEach(r => r.checked = false);
 });
