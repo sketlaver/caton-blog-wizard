@@ -5,6 +5,7 @@ let currentData = { rubric: '', product: '', article: '', link: '', adlink: '' }
 async function loadProducts() {
   try {
     const res = await fetch('products.json');
+    if (!res.ok) throw new Error('Ошибка загрузки JSON');
     productsData = await res.json();
   } catch (e) {
     console.error('Не удалось загрузить products.json', e);
@@ -28,7 +29,12 @@ rubricSelect.addEventListener('change', () => {
   
   if (productsData && productsData[month] && productsData[month][rubric]) {
     const items = productsData[month][rubric];
-    hintText.innerHTML = items.map(i => `• ${i}`).join('<br>');
+    // Если это массив, объединяем, если строка - просто выводим
+    if (Array.isArray(items)) {
+      hintText.innerHTML = items.map(i => `• ${i}`).join('<br>');
+    } else {
+      hintText.innerHTML = items;
+    }
   } else {
     hintText.textContent = "Для этого месяца список еще не добавлен. Ищи по своему вкусу!";
   }
@@ -69,7 +75,7 @@ backBtn.addEventListener('click', () => {
   step1.style.display = 'block';
 });
 
-// --- ЛОГИКА ИДЕЙ (БЕЗ ИЗМЕНЕНИЙ) ---
+// --- ЛОГИКА ИДЕЙ (без изменений) ---
 const genBtn = document.getElementById('genBtn');
 const refreshBtn = document.getElementById('refreshBtn');
 const statusEl = document.getElementById('status');
@@ -166,7 +172,7 @@ async function fetchIdeas() {
 
 function renderIdeas(ideas) {
   ideasEl.innerHTML = "";
-  if (!ideas.length) return ideasEl.innerHTML = "<p>Пусто.</p>";
+  if (!ideas.length) return ideasEl.innerHTML = "<p>Пусто. Попробуй обновить.</p>";
   
   ideas.forEach((idea, i) => {
     const label = document.createElement("label");
