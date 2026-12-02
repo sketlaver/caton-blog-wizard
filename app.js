@@ -176,6 +176,8 @@ customIdeaInput.addEventListener("input", (e) => {
 
 // --- ЛОГИКА ШАГА 3 (Раскадровка) ---
 const displayIdea = document.getElementById('displayIdea');
+const sbDisplayProduct = document.getElementById('sbDisplayProduct');
+const sbDisplayRubric = document.getElementById('sbDisplayRubric');
 const step3 = document.getElementById('step-3');
 const genStoryboardBtn = document.getElementById('genStoryboardBtn');
 const approveStoryboardBtn = document.getElementById('approveStoryboardBtn');
@@ -200,11 +202,16 @@ async function generateStoryboard() {
 Рубрика: ${currentData.rubric}.
 
 Твоя задача: разбить эту идею на 4 кадра для комикса (сетка 2x2).
-Каждый кадр — это 1-2 предложения, описывающих действие или визуал.
-1-й кадр: Завязка (что кот делает).
-2-й кадр: Проблема или появление товара.
-3-й кадр: Абсурдная кульминация.
-4-й кадр: Финал (кот сохраняет лицо, поправляет очки).
+Каждый кадр — это КОРОТКОЕ (до 15 слов) описание визуальной сцены. 
+
+ВАЖНО: 
+- Пиши только то, что можно нарисовать в одном кадре. 
+- Никаких сложных полетов, городов, толп людей или технических деталей (патронов, розеток). 
+- Только кот, товар и простой фон (комната, стол, окно, улица).
+- 1-й кадр: Завязка (что кот делает).
+- 2-й кадр: Проблема или появление товара.
+- 3-й кадр: Абсурдная кульминация.
+- 4-й кадр: Финал (кот сохраняет лицо, поправляет очки).
 Не пиши текст поста, только раскадровку.
 
 Формат ответа: строго 4 пункта, каждый с новой строки. Начинай каждый кадр со слов "Кадр 1:", "Кадр 2:" и т.д.`;
@@ -276,7 +283,7 @@ async function refreshFrame(index, btn) {
 Вот текущая раскадровка:
 ${context}
 
-Перепиши ТОЛЬКО кадр ${index + 1}. Сделай его более логичным, смешным или визуальным. Не меняй остальные кадры.
+Перепиши ТОЛЬКО кадр ${index + 1}. Сделай его проще, визуальнее и короче (МАКСИМУМ 15 СЛОВ). Не меняй остальные кадры.
 Выдай только новый текст для кадра ${index + 1}, без слов "Кадр ${index + 1}:".`;
 
   try {
@@ -312,10 +319,15 @@ genStoryboardBtn.addEventListener("click", generateStoryboard);
 
 toStoryboardBtn.addEventListener('click', () => {
   if (!currentIdea) return;
+  
+  // Заполняем шапку Шага 3
+  sbDisplayProduct.textContent = currentData.product;
+  sbDisplayRubric.textContent = currentData.rubric;
   displayIdea.textContent = currentIdea;
+  
   step2.style.display = 'none';
   step3.style.display = 'block';
-  generateStoryboard(); // Автоматически генерируем при переходе
+  generateStoryboard(); // Автозапуск
 });
 
 backToIdeasBtn.addEventListener('click', () => {
