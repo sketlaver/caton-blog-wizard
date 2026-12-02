@@ -27,24 +27,27 @@
 
   <h3>Данные из Озона</h3>
   
-  <label for="product">Название товара (как в Озоне)</label>
-  <input type="text" id="product" placeholder="Например: Термокружка">
+  <label for="product">Название товара</label>
+  <input type="text" id="product" placeholder="Например: Подарочная коробка">
 
   <label for="article">Артикул</label>
   <input type="text" id="article" placeholder="Например: 123456789">
 
-  <label for="link">Ссылка на товар (с Ozon)</label>
+  <label for="link">Ссылка на товар</label>
   <input type="text" id="link" placeholder="https://ozon.ru/...">
 
-  <label for="adlink">Рекламная строка (маркировка)</label>
-  <input type="text" id="adlink" placeholder="Реклама. Информация о рекламодателях по ссылке https://s.ozon.ru/...">
+  <label for="adlink">Рекламная строка</label>
+  <input type="text" id="adlink" placeholder="Реклама. Информация о рекламодателях по ссылке...">
 
   <button id="nextBtn" disabled>Сохранить и перейти к идеям</button>
 </div>
 
 <div class="wizard-step" id="step-2" style="display: none;">
   <h1>CATON — Шаг 2: Идеи</h1>
-  <p class="subtitle">Товар: <strong id="displayProduct"></strong></p>
+  <div class="info-block">
+    <p><strong>Товар:</strong> <span id="displayProduct"></span></p>
+    <p><strong>Рубрика:</strong> <span id="displayRubric"></span></p>
+  </div>
 
   <button id="genBtn">Сгенерировать идеи</button>
   <button id="refreshBtn" class="secondary" disabled>Обновить</button>
