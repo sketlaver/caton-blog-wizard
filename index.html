@@ -7,10 +7,9 @@
 </head>
 <body>
 
-<!-- ЭКРАН 1: Выбор товара -->
 <div class="wizard-step" id="step-1">
   <h1>CATON — Шаг 1: Товар</h1>
-  <p class="subtitle">Выбери рубрику и товар, чтобы начать.</p>
+  <p class="subtitle">Выбери рубрику, найди товар в Озоне и заполни данные.</p>
 
   <label for="rubric">Рубрика</label>
   <select id="rubric">
@@ -21,13 +20,28 @@
     <option value="Сохраняет лицо">Сохраняет лицо</option>
   </select>
 
-  <label for="product">Название товара</label>
-  <input type="text" id="product" placeholder="Например: гирлянда, термос, плед...">
+  <div id="hint-box" class="hint-box">
+    <strong>Что искать в Озоне:</strong>
+    <p id="hint-text">Выбери рубрику, чтобы увидеть подсказку...</p>
+  </div>
 
-  <button id="nextBtn" disabled>Перейти к идеям</button>
+  <h3>Данные из Озона</h3>
+  
+  <label for="product">Название товара</label>
+  <input type="text" id="product" placeholder="Например: Термокружка">
+
+  <label for="article">Артикул</label>
+  <input type="text" id="article" placeholder="Например: 123456789">
+
+  <label for="link">Ссылка на товар</label>
+  <input type="text" id="link" placeholder="https://ozon.ru/...">
+
+  <label for="adlink">Рекламная ссылка (маркировка)</label>
+  <input type="text" id="adlink" placeholder="https://...">
+
+  <button id="nextBtn" disabled>Сохранить и перейти к идеям</button>
 </div>
 
-<!-- ЭКРАН 2: Генерация идей (скрыт по умолчанию) -->
 <div class="wizard-step" id="step-2" style="display: none;">
   <h1>CATON — Шаг 2: Идеи</h1>
   <p class="subtitle">Товар: <strong id="displayProduct"></strong></p>
