@@ -1,7 +1,6 @@
-body { font-family: system-ui, sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; background: #f7f7f8; color: #111; }
-h1 { font-size: 24px; margin-bottom: 8px; }
-.subtitle { color: #666; margin-bottom: 24px; }
-label { display: block; margin: 16px 0 6px; font-weight: 600; }
-select, input[type="text"] { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; box-sizing: border-box; }
-button { margin-top: 24px; padding: 12px 24px; border: none; border-radius: 8px; background: #111; color: #fff; font-size: 16px; cursor: pointer; width: 100%; font-weight: bold; }
-button:disabled { opacity: .5; cursor: not-allowed; }
+button.secondary { background: #555; }
+#ideas { margin-top: 18px; }
+.idea { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #fff; border: 1px solid #e3e3e3; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+.idea input { accent-color: #111; }
+#status { margin-top: 12px; color: #777; font-size: 14px; }
+#error { color: #c00; margin-top: 10px; font-size: 14px; white-space: pre-wrap; }
