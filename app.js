@@ -307,11 +307,24 @@ function renderStoryboard() {
     content.innerHTML = `<strong>Кадр ${index + 1}</strong><span>${frame.action}</span>` +
       (meta ? `<span style="display:block; color:#888; font-size:12px; margin-top:4px;">${meta}</span>` : "");
 
+    // Ручной ввод своего варианта кадра
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = frame.action;
+    input.placeholder = "Свой вариант кадра…";
+    input.style.cssText = "width: 100%; margin-top: 8px; padding: 8px; box-sizing: border-box;";
+    input.addEventListener("input", () => {
+      if (input.value.trim()) {
+        currentStoryboard[index].action = input.value.trim();
+      }
+    });
+
     const refreshBtn = document.createElement("button");
     refreshBtn.textContent = "Обновить";
     refreshBtn.onclick = (e) => refreshFrame(index, e.target);
 
     card.appendChild(content);
+    card.appendChild(input);
     card.appendChild(refreshBtn);
     storyboardEl.appendChild(card);
   });
@@ -435,7 +448,7 @@ generateComicBtn.addEventListener('click', async () => {
   }
 
   try {
-        const res = await fetch('https://api.zveno.ai/v1/images/generations', {
+    const res = await fetch('https://api.zveno.ai/v1/images/generations', {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${CONFIG.API_KEY}`,
@@ -451,7 +464,6 @@ generateComicBtn.addEventListener('click', async () => {
       })
     });
 
-
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
     const data = await res.json();
@@ -460,7 +472,18 @@ generateComicBtn.addEventListener('click', async () => {
 
     if (imageUrl) {
       const src = imageUrl.startsWith('http') ? imageUrl : `data:image/png;base64,${imageUrl}`;
-      comicResult.innerHTML = `<p>Готово! Это страница комикса на английском промте.</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+
+      // Показываем картинку и её реальные размеры — чтобы видеть, применился ли формат 3:4
+      const img = new Image();
+      img.src = src;
+      img.onload = () => {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        comicResult.innerHTML = `<p>Готово! Формат картинки: <strong>${w}×${h}</strong> — это ${w === h ? "квадрат 1:1 (параметр формата не сработал)" : Math.round(w / h * 100) / 100 + " — вертикаль, всё хорошо"}</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+      };
+      img.onerror = () => {
+        comicResult.innerHTML = `<p>Готово!</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+      };
     } else {
       comicResult.innerHTML = `<p style="color: #c00;">Модель вернула неожиданный ответ: ${JSON.stringify(data)}</p>`;
     }
