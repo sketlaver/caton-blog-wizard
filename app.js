@@ -227,26 +227,22 @@ async function generateStoryboard() {
   comicResult.innerHTML = "";
   storyboardEl.innerHTML = "";
 
-  const prompt = `Ты — сценарист комикса "CATON". 
+  const prompt = `Ты — раскадровщик комикса "CATON". 
 Персонаж: рыжий кот в очках, 3D Pixar, серьёзный.
 Идея: ${currentIdea}.
 Товар: ${currentData.product}.
 Рубрика: ${currentData.rubric}.
 
-Твоя задача: разбить эту идею на 4 кадра для комикса.
-КРИТИЧЕСКИ ВАЖНО: Ты пишешь сценарий для ХУДОЖНИКА, который будет это рисовать. 
-- Не пиши мысли кота, звуки или запахи.
-- Не пиши надписи на предметах.
-- Описывай только то, что МОЖНО НАРИСОВАТЬ (позы, действия, выражения морды).
-- Каждый кадр — строго до 15 слов.
+Твоя задача: разбить идею на 4 кадра. Пиши только физические действия (что видит камера). 
+Максимум 7 слов на кадр.
 
-Структура:
-Кадр 1: Завязка (кот и товар в обычной ситуации).
-Кадр 2: Проблема (товар начинает вести себя странно).
-Кадр 3: Кульминация (визуальный абсурд).
-Кадр 4: Финал (кот сохраняет достоинство, поправляет очки).
+Ответ должен быть строго в формате JSON:
+{"frame1": "действие", "frame2": "действие", "frame3": "действие", "frame4": "действие"}
 
-Формат ответа: строго 4 пункта, каждый с новой строки. Начинай каждый кадр со слов "Кадр 1:", "Кадр 2:", "Кадр 3:", "Кадр 4:".`;
+Пример хорошего ответа:
+{"frame1": "Кот пытается запихнуть коробку под диван", "frame2": "Коробка выпирает, кот давит лапой", "frame3": "Из коробки летит конфетти", "frame4": "Кот в конфетти поправляет очки"}
+
+Выдай только JSON, без лишних слов.`;
 
   try {
     const res = await fetch(CONFIG.API_URL, {
@@ -266,9 +262,14 @@ async function generateStoryboard() {
     const data = await res.json();
     const text = data.choices?.[0]?.message?.content || "";
     
-    currentStoryboard = text.split("\n")
-      .map(s => s.replace(/^Кадр \d+:\s*/i, '').trim())
-      .filter(Boolean);
+    // Извлекаем JSON из ответа (на случай если модель добавила лишний текст)
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      currentStoryboard = [parsed.frame1, parsed.frame2, parsed.frame3, parsed.frame4];
+    } else {
+      throw new Error("Модель не вернула JSON");
+    }
 
     renderStoryboard();
     storyboardStatus.textContent = "Готово. Проверь кадры.";
@@ -307,14 +308,14 @@ async function refreshFrame(index, btn) {
   
   const context = currentStoryboard.map((f, i) => `Кадр ${i+1}: ${f}`).join("\n");
   
-  const prompt = `Ты — сценарист комикса "CATON". 
+  const prompt = `Ты — раскадровщик комикса "CATON". 
 Идея: ${currentIdea}.
 Товар: ${currentData.product}.
 
 Вот текущая раскадровка:
 ${context}
 
-Перепиши ТОЛЬКО кадр ${index + 1}. Сделай его более логичным, смешным или визуальным. Не меняй остальные кадры. Описывай только то, что можно нарисовать.
+Перепиши ТОЛЬКО кадр ${index + 1}. Сделай его более логичным, смешным или визуальным. Не меняй остальные кадры. Описывай только то, что можно нарисовать. Максимум 7 слов.
 Выдай только новый текст для кадра ${index + 1}, без слов "Кадр ${index + 1}:".`;
 
   try {
@@ -333,7 +334,7 @@ ${context}
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
     const data = await res.json();
-    const newFrame = data.choices?.[0]?.message?.content?.trim();
+    let newFrame = data.choices?.[0]?.message?.content?.trim();
     
     if (newFrame) {
       currentStoryboard[index] = newFrame;
@@ -375,13 +376,11 @@ ${framesText}
     { type: "text", text: imagePrompt }
   ];
 
-  // Референс кота
   contentArray.push({
     type: "image_url",
     image_url: { url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" }
   });
 
-  // Фото товара
   if (currentData.productImageBase64) {
     contentArray.push({
       type: "image_url",
@@ -397,7 +396,7 @@ ${framesText}
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "bytedance-seed/seedream-5-0-lite", // Тестовая дешевая модель
+        model: "bytedance-seed/seedream-5-0-lite", 
         messages: [{ role: "user", content: contentArray }],
         modalities: ["image", "text"]
       })
