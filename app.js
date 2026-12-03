@@ -435,7 +435,7 @@ generateComicBtn.addEventListener('click', async () => {
   }
 
   try {
-    const res = await fetch('https://api.zveno.ai/v1/images/generations', {
+        const res = await fetch('https://api.zveno.ai/v1/images/generations', {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${CONFIG.API_KEY}`,
@@ -445,9 +445,12 @@ generateComicBtn.addEventListener('click', async () => {
         model: "bytedance-seed/seedream-5-0-lite",
         prompt: imagePrompt,
         input_references: refs,
-        n: 1
+        n: 1,
+        resolution: "1K",
+        aspect_ratio: "3:4"
       })
     });
+
 
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
