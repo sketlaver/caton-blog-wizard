@@ -1,6 +1,6 @@
 let productsData = null;
 let promptsData = null;
-let currentData = { rubric: '', product: '', article: '', link: '', adlink: '' };
+let currentData = { rubric: '', product: '', article: '', link: '', adlink: '', productImageBase64: null };
 
 // --- ЗАГРУЗКА ДАННЫХ ---
 async function loadData() {
@@ -20,11 +20,13 @@ loadData();
 const rubricSelect = document.getElementById('rubric');
 const hintText = document.getElementById('hint-text');
 const productInput = document.getElementById('product');
+const productImageInput = document.getElementById('productImage');
 const articleInput = document.getElementById('article');
 const linkInput = document.getElementById('link');
 const adlinkInput = document.getElementById('adlink');
 const nextBtn = document.getElementById('nextBtn');
 
+// Обновление подсказок
 rubricSelect.addEventListener('change', () => {
   const month = new Date().getMonth() + 1;
   const rubric = rubricSelect.value;
@@ -37,6 +39,18 @@ rubricSelect.addEventListener('change', () => {
   }
 });
 
+// Чтение фото товара в Base64
+productImageInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    currentData.productImageBase64 = event.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+// Проверка полей
 function checkForm() {
   const isFilled = productInput.value.trim() && articleInput.value.trim() && linkInput.value.trim() && adlinkInput.value.trim();
   nextBtn.disabled = !isFilled;
@@ -46,15 +60,19 @@ function checkForm() {
   el.addEventListener('input', checkForm);
 });
 
-// --- ПЕРЕХОД К ШАГУ 2 ---
+// --- ПЕРЕХОДЫ МЕЖДУ ЭКРАНАМИ ---
 const step1 = document.getElementById('step-1');
 const step2 = document.getElementById('step-2');
+const step3 = document.getElementById('step-3');
 const displayProduct = document.getElementById('displayProduct');
 const displayRubric = document.getElementById('displayRubric');
+const displayIdea = document.getElementById('displayIdea');
 const backBtn = document.getElementById('backBtn');
+const backToIdeasBtn = document.getElementById('backToIdeasBtn');
 
 nextBtn.addEventListener('click', () => {
   currentData = {
+    ...currentData,
     rubric: rubricSelect.value,
     product: productInput.value.trim(),
     article: articleInput.value.trim(),
@@ -73,7 +91,12 @@ backBtn.addEventListener('click', () => {
   step1.style.display = 'block';
 });
 
-// --- ЛОГИКА ИДЕЙ ---
+backToIdeasBtn.addEventListener('click', () => {
+  step3.style.display = 'none';
+  step2.style.display = 'block';
+});
+
+// --- ЛОГИКА ИДЕЙ (ШАГ 2) ---
 const genBtn = document.getElementById('genBtn');
 const refreshBtn = document.getElementById('refreshBtn');
 const statusEl = document.getElementById('status');
@@ -89,7 +112,6 @@ async function fetchIdeas() {
   statusEl.textContent = "Генерирую идеи…";
   genBtn.disabled = true;
   refreshBtn.disabled = true;
-  toStoryboardBtn.disabled = true;
 
   const rubricPrompt = promptsData ? promptsData[currentData.rubric] : "";
   
@@ -168,23 +190,31 @@ function renderIdeas(ideas) {
 
 genBtn.addEventListener("click", fetchIdeas);
 refreshBtn.addEventListener("click", fetchIdeas);
-customIdeaInput.addEventListener("input", (e) => {
+customIdeaInput.addEventListener("input", () => {
   document.querySelectorAll('input[name="idea"]').forEach(r => r.checked = false);
-  toStoryboardBtn.disabled = e.target.value.trim() === '';
-  currentIdea = e.target.value.trim();
+  toStoryboardBtn.disabled = true;
+  if (customIdeaInput.value.trim()) {
+    toStoryboardBtn.disabled = false;
+    currentIdea = customIdeaInput.value.trim();
+  }
 });
 
-// --- ЛОГИКА ШАГА 3 (Раскадровка) ---
-const displayIdea = document.getElementById('displayIdea');
-const sbDisplayProduct = document.getElementById('sbDisplayProduct');
-const sbDisplayRubric = document.getElementById('sbDisplayRubric');
-const step3 = document.getElementById('step-3');
+toStoryboardBtn.addEventListener('click', () => {
+  if (!currentIdea) return;
+  displayIdea.textContent = currentIdea;
+  step2.style.display = 'none';
+  step3.style.display = 'block';
+  generateStoryboard();
+});
+
+// --- ЛОГИКА РАСКАДРОВКИ (ШАГ 3) ---
 const genStoryboardBtn = document.getElementById('genStoryboardBtn');
 const approveStoryboardBtn = document.getElementById('approveStoryboardBtn');
-const backToIdeasBtn = document.getElementById('backToIdeasBtn');
 const storyboardEl = document.getElementById('storyboard');
 const storyboardStatus = document.getElementById('storyboard-status');
 const storyboardError = document.getElementById('storyboard-error');
+const generateComicBtn = document.getElementById('generateComicBtn');
+const comicResult = document.getElementById('comicResult');
 
 let currentStoryboard = [];
 
@@ -193,6 +223,8 @@ async function generateStoryboard() {
   storyboardStatus.textContent = "Генерирую раскадровку…";
   genStoryboardBtn.disabled = true;
   approveStoryboardBtn.style.display = 'none';
+  generateComicBtn.style.display = 'none';
+  comicResult.innerHTML = "";
   storyboardEl.innerHTML = "";
 
   const prompt = `Ты — сценарист комикса "CATON". 
@@ -201,20 +233,15 @@ async function generateStoryboard() {
 Товар: ${currentData.product}.
 Рубрика: ${currentData.rubric}.
 
-Твоя задача: разбить эту идею на 4 кадра для комикса (сетка 2x2).
-Каждый кадр — это КОРОТКОЕ (до 15 слов) описание визуальной сцены. 
+Твоя задача: разбить эту идею на 4 кадра для комикса.
+Каждый кадр — это 1-2 предложения, описывающих действие или визуал.
+Структура:
+Кадр 1: Завязка (кот и товар в обычной ситуации).
+Кадр 2: Проблема (товар начинает вести себя странно).
+Кадр 3: Кульминация (абсурдный пик).
+Кадр 4: Финал (кот сохраняет достоинство, поправляет очки).
 
-ВАЖНО: 
-- Пиши только то, что можно нарисовать в одном кадре. 
-- Никаких сложных полетов, городов, толп людей или технических деталей (патронов, розеток). 
-- Только кот, товар и простой фон (комната, стол, окно, улица).
-- 1-й кадр: Завязка (что кот делает).
-- 2-й кадр: Проблема или появление товара.
-- 3-й кадр: Абсурдная кульминация.
-- 4-й кадр: Финал (кот сохраняет лицо, поправляет очки).
-Не пиши текст поста, только раскадровку.
-
-Формат ответа: строго 4 пункта, каждый с новой строки. Начинай каждый кадр со слов "Кадр 1:", "Кадр 2:" и т.д.`;
+Формат ответа: строго 4 пункта, каждый с новой строки. Начинай каждый кадр со слов "Кадр 1:", "Кадр 2:", "Кадр 3:", "Кадр 4:".`;
 
   try {
     const res = await fetch(CONFIG.API_URL, {
@@ -236,11 +263,10 @@ async function generateStoryboard() {
     
     currentStoryboard = text.split("\n")
       .map(s => s.replace(/^Кадр \d+:\s*/i, '').trim())
-      .filter(Boolean)
-      .slice(0, 4);
+      .filter(Boolean);
 
     renderStoryboard();
-    storyboardStatus.textContent = "Готово. Проверь 4 кадра.";
+    storyboardStatus.textContent = "Готово. Проверь кадры.";
     approveStoryboardBtn.style.display = 'block';
   } catch (e) {
     storyboardError.textContent = "Ошибка: " + e.message;
@@ -262,7 +288,7 @@ function renderStoryboard() {
     
     const refreshBtn = document.createElement("button");
     refreshBtn.textContent = "Обновить";
-    refreshBtn.onclick = () => refreshFrame(index, refreshBtn);
+    refreshBtn.onclick = (e) => refreshFrame(index, e.target);
     
     card.appendChild(content);
     card.appendChild(refreshBtn);
@@ -283,7 +309,7 @@ async function refreshFrame(index, btn) {
 Вот текущая раскадровка:
 ${context}
 
-Перепиши ТОЛЬКО кадр ${index + 1}. Сделай его проще, визуальнее и короче (МАКСИМУМ 15 СЛОВ). Не меняй остальные кадры.
+Перепиши ТОЛЬКО кадр ${index + 1}. Сделай его более логичным, смешным или визуальным. Не меняй остальные кадры.
 Выдай только новый текст для кадра ${index + 1}, без слов "Кадр ${index + 1}:".`;
 
   try {
@@ -317,20 +343,76 @@ ${context}
 
 genStoryboardBtn.addEventListener("click", generateStoryboard);
 
-toStoryboardBtn.addEventListener('click', () => {
-  if (!currentIdea) return;
-  
-  // Заполняем шапку Шага 3
-  sbDisplayProduct.textContent = currentData.product;
-  sbDisplayRubric.textContent = currentData.rubric;
-  displayIdea.textContent = currentIdea;
-  
-  step2.style.display = 'none';
-  step3.style.display = 'block';
-  generateStoryboard(); // Автозапуск
+// --- ЛОГИКА ГЕНЕРАЦИИ КОМИКСА (ШАГ 4) ---
+approveStoryboardBtn.addEventListener('click', () => {
+  generateComicBtn.style.display = 'block';
+  approveStoryboardBtn.style.display = 'none';
 });
 
-backToIdeasBtn.addEventListener('click', () => {
-  step3.style.display = 'none';
-  step2.style.display = 'block';
+generateComicBtn.addEventListener('click', async () => {
+  if (!currentStoryboard.length) return;
+  
+  generateComicBtn.disabled = true;
+  generateComicBtn.textContent = "Рисую комикс...";
+  comicResult.innerHTML = "";
+
+  const framesText = currentStoryboard.map((f, i) => `Кадр ${i+1}: ${f}`).join("\n");
+  
+  const imagePrompt = `Нарисуй страницу комикса из 4 кадров в стиле 3D Pixar. 
+Персонаж: рыжий кот в очках (смотри референс кота). 
+Товар: ${currentData.product} (смотри референс товара).
+Сюжет:
+${framesText}
+
+Важно: сохраняй одного и того же кота во всех кадрах. Сделай красиво, кинематографично, с хорошим светом.`;
+
+  const contentArray = [
+    { type: "text", text: imagePrompt }
+  ];
+
+  // Референс кота
+  contentArray.push({
+    type: "image_url",
+    image_url: { url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" }
+  });
+
+  // Фото товара
+  if (currentData.productImageBase64) {
+    contentArray.push({
+      type: "image_url",
+      image_url: { url: currentData.productImageBase64 }
+    });
+  }
+
+  try {
+    const res = await fetch(CONFIG.API_URL, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${CONFIG.API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: "bytedance-seed/seedream-5-0-lite", // Тестовая дешевая модель
+        messages: [{ role: "user", content: contentArray }],
+        modalities: ["image", "text"]
+      })
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+
+    const data = await res.json();
+    const imageUrl = data.choices?.[0]?.message?.content;
+    
+    if (imageUrl && imageUrl.startsWith('http')) {
+      comicResult.innerHTML = `<p>Готово!</p><img src="${imageUrl}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+    } else {
+      comicResult.innerHTML = `<p style="color: #c00;">Модель вернула не картинку. Ответ: ${imageUrl}</p>`;
+    }
+
+  } catch (e) {
+    comicResult.innerHTML = `<p style="color: #c00;">Ошибка: ${e.message}</p>`;
+  } finally {
+    generateComicBtn.disabled = false;
+    generateComicBtn.textContent = "Нарисовать комикс";
+  }
 });
