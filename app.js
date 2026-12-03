@@ -220,12 +220,31 @@ const comicResult = document.getElementById('comicResult');
 let currentStoryboard = [];
 let dominantFrame = null;
 
+// --- ВЫБОР МОДЕЛИ КАРТИНКИ (появляется на шаге 3) ---
+const modelSelect = document.createElement("select");
+modelSelect.style.cssText = "width: 100%; padding: 8px; margin-bottom: 12px; display: none;";
+
+const modelOptions = [
+  { value: "bytedance-seed/seedream-5-0-lite", label: "Seedream 5.0 Lite (дешёвая)" },
+  { value: "google/gemini-3-pro-image-preview", label: "Nano Banana 3 Pro (~30₽ за картинку)" }
+];
+
+modelOptions.forEach(o => {
+  const opt = document.createElement("option");
+  opt.value = o.value;
+  opt.textContent = o.label;
+  modelSelect.appendChild(opt);
+});
+
+generateComicBtn.parentNode.insertBefore(modelSelect, generateComicBtn);
+
 async function generateStoryboard() {
   storyboardError.textContent = "";
   storyboardStatus.textContent = "Генерирую раскадровку…";
   genStoryboardBtn.disabled = true;
   approveStoryboardBtn.style.display = 'none';
   generateComicBtn.style.display = 'none';
+  modelSelect.style.display = 'none';
   comicResult.innerHTML = "";
   storyboardEl.innerHTML = "";
 
@@ -394,6 +413,7 @@ genStoryboardBtn.addEventListener("click", generateStoryboard);
 // --- ЛОГИКА ГЕНЕРАЦИИ КОМИКСА (ШАГ 4) ---
 approveStoryboardBtn.addEventListener('click', () => {
   generateComicBtn.style.display = 'block';
+  modelSelect.style.display = 'block';
   approveStoryboardBtn.style.display = 'none';
 });
 
@@ -461,6 +481,20 @@ generateComicBtn.addEventListener('click', async () => {
     refs.push(currentData.productImageBase64);
   }
 
+  // Параметры зависят от выбранной модели:
+  // - у gemini-3-pro есть resolution, у seedream-lite его нельзя слать (HTTP 400)
+  const imageModel = modelSelect.value;
+  const requestBody = {
+    model: imageModel,
+    prompt: imagePrompt,
+    input_references: refs,
+    n: 1,
+    aspect_ratio: "3:4"
+  };
+  if (imageModel.startsWith("google/")) {
+    requestBody.resolution = "1K";
+  }
+
   try {
     const res = await fetch('https://api.zveno.ai/v1/images/generations', {
       method: "POST",
@@ -468,13 +502,7 @@ generateComicBtn.addEventListener('click', async () => {
         "Authorization": `Bearer ${CONFIG.API_KEY}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-        model: "bytedance-seed/seedream-5-0-lite",
-        prompt: imagePrompt,
-        input_references: refs,
-        n: 1,
-        aspect_ratio: "3:4"
-      })
+      body: JSON.stringify(requestBody)
     });
 
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
@@ -492,7 +520,7 @@ generateComicBtn.addEventListener('click', async () => {
       img.onload = () => {
         const w = img.naturalWidth;
         const h = img.naturalHeight;
-        comicResult.innerHTML = `<p>Готово! Формат картинки: <strong>${w}×${h}</strong> — это ${w === h ? "квадрат 1:1 (параметр формата не сработал)" : Math.round(w / h * 100) / 100 + " — вертикаль, всё хорошо"}</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+        comicResult.innerHTML = `<p>Готово (${imageModel})! Формат: <strong>${w}×${h}</strong> — это ${w === h ? "квадрат 1:1 (параметр формата не сработал)" : Math.round(w / h * 100) / 100 + " — вертикаль, всё хорошо"}</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
       };
       img.onerror = () => {
         comicResult.innerHTML = `<p>Готово!</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
