@@ -7,7 +7,7 @@
 </head>
 <body>
 
-<!-- ЭКРАН 1 -->
+<!-- ЭКРАН 1: Выбор товара -->
 <div class="wizard-step" id="step-1">
   <h1>CATON — Шаг 1: Товар</h1>
   <p class="subtitle">Выбери рубрику, найди товар в Озоне и заполни данные.</p>
@@ -31,6 +31,9 @@
   <label for="product">Название товара</label>
   <input type="text" id="product" placeholder="Например: Подарочная коробка">
 
+  <label for="productImage">Фото товара (не сохраняется на сервере)</label>
+  <input type="file" id="productImage" accept="image/*">
+
   <label for="article">Артикул</label>
   <input type="text" id="article" placeholder="Например: 123456789">
 
@@ -43,7 +46,7 @@
   <button id="nextBtn" disabled>Сохранить и перейти к идеям</button>
 </div>
 
-<!-- ЭКРАН 2 -->
+<!-- ЭКРАН 2: Идеи -->
 <div class="wizard-step" id="step-2" style="display: none;">
   <h1>CATON — Шаг 2: Идеи</h1>
   <div class="info-block">
@@ -66,12 +69,10 @@
   <button id="backBtn" class="secondary" style="margin-top: 12px;">Назад к товару</button>
 </div>
 
-<!-- ЭКРАН 3 -->
+<!-- ЭКРАН 3: Раскадровка -->
 <div class="wizard-step" id="step-3" style="display: none;">
   <h1>CATON — Шаг 3: Раскадровка</h1>
   <div class="info-block">
-    <p><strong>Товар:</strong> <span id="sbDisplayProduct"></span></p>
-    <p><strong>Рубрика:</strong> <span id="sbDisplayRubric"></span></p>
     <p><strong>Идея:</strong> <span id="displayIdea"></span></p>
   </div>
 
@@ -83,7 +84,10 @@
   <div id="storyboard" style="margin-top: 24px;"></div>
 
   <button id="approveStoryboardBtn" style="display: none; margin-top: 24px;">Утвердить раскадровку</button>
-  <button id="backToIdeasBtn" class="secondary" style="margin-top: 12px;">Назад к идеям</button>
+  <button id="generateComicBtn" style="display: none; margin-top: 24px;">Нарисовать комикс</button>
+  <div id="comicResult" style="margin-top: 24px;"></div>
+
+  <button id="backToIdeasBtn" class="secondary" style="margin-top: 24px;">Назад к идеям</button>
 </div>
 
 <script src="config.js"></script>
