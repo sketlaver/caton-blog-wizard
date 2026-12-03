@@ -364,20 +364,25 @@ generateComicBtn.addEventListener('click', async () => {
 
   const framesText = currentStoryboard.map((f, i) => `Кадр ${i+1}: ${f}`).join("\n");
   
-  const imagePrompt = `Нарисуй страницу комикса в стиле 3D Pixar. Асимметричная композиция панелей (не сетка 2x2, а разные по размеру рамки для создания динамики).
+  const imagePrompt = `Нарисуй кинематографичную страницу комикса в стиле 3D Pixar. 
   
-СТИЛЬ: Кинематографичный, детализированный, с красивым светом и спецэффектами (частицы, свечение).
-ПЕРСОНАЖ: Рыжий кот в очках (смотри референс кота).
-ТОВАР: ${currentData.product} (смотри референс товара).
+  РЕЖИССЁРСКАЯ ЗАДАЧА: Выступи в роли опытного комикс-раскадровщика. Не используй стандартную сетку или таблицу панелей. Смонтируй эти сцены в единую динамичную композицию, где размер и форма каждой панели диктуются драматургией сюжета. 
+  
+  Твоя главная цель — расставить акценты: если в раскадровке есть важный эмоциональный момент или деталь, выдели её максимально крупно (на весь блок или с наложением). Остальные моменты должны быть компактными вставками, дополняющими историю. Пусть панели накладываются друг на друга, уходят за края холста или имеют нестандартную форму для создания динамики.
+  
+  СТИЛЬ: Кинематографичный, детализированный, с красивым светом, эффектом глубины резкости и спецэффектами (частицы, свечение).
+  ПЕРСОНАЖ: Рыжий кот в очках (смотри референс кота).
+  ТОВАР: \${currentData.product} (смотри референс товара).
 
-СЮЖЕТ:
-${framesText}
+  СЮЖЕТ (основа для монтажа):
+  \${framesText}
 
-ОСОБЫЕ ТРЕБОВАНИЯ:
-1. В одном из кадров сделай КРУПНЫЙ ПЛАН на важную деталь (например, лапы кота и ленту коробки).
-2. В двух кадрах на заднем плане должна быть неоновая вывеска "CATON", вписанная в интерьер.
-3. Никаких цифр, номеров кадров или лишнего текста на картинке.
-4. Сохраняй одного и того же кота во всех кадрах.`;
+  ОСОБЫЕ ТРЕБОВАНИЯ:
+  1. Не нумеруй кадры и не добавляй рамки/границы в виде простой сетки. Границы панелей должны быть частью художественного стиля (разрывы, тени, наложения).
+  2. В одном из самых важных моментов (на усмотрение ИИ, исходя из сюжета) сделай акцент через КРУПНЫЙ ПЛАН на ключевую деталь (например, лапы, товар, взгляд кота).
+  3. В двух любых частях композиции органично впиши неоновую вывеску "CATON" в интерьер (она должна быть частью сцены, а не наклейкой).
+  4. Сохраняй одного и того же кота во всех сценах (единый дизайн персонажа).
+  5. Никаких цифр, номеров кадров или лишнего текста на картинке.`;
 
   // Собираем референсы для эндпоинта images/generations
   const refs = ["https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg"];
@@ -386,17 +391,16 @@ ${framesText}
   }
 
   try {
-    // ИСПОЛЬЗУЕМ ЭНДПОИНТ ДЛЯ ГЕНЕРАЦИИ ИЗОБРАЖЕНИЙ
     const res = await fetch('https://api.zveno.ai/v1/images/generations', {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${CONFIG.API_KEY}`,
+        "Authorization": `Bearer \${CONFIG.API_KEY}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
         model: "bytedance-seed/seedream-5-0-lite",
         prompt: imagePrompt,
-        input_references: refs, // Передаем массив ссылок/Base64 как референсы
+        input_references: refs,
         n: 1
       })
     });
@@ -405,22 +409,18 @@ ${framesText}
 
     const data = await res.json();
     
-    // В ответе images/generations картинка обычно лежит в data[0].url или data[0].b64_json
-    const imageUrl = data.data?.[0]?.url || data.data?.[0]?.b64_json;
+    const imageUrl = data.data?.?.url || data.data?.?.b64_json;
     
     if (imageUrl) {
-      // Если пришел b64_json, добавляем префикс для отображения
-      const src = imageUrl.startsWith('http') ? imageUrl : `data:image/png;base64,${imageUrl}`;
-      comicResult.innerHTML = `<p>Готово!</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+      const src = imageUrl.startsWith('http') ? imageUrl : `data:image/png;base64,\${imageUrl}`;
+      comicResult.innerHTML = `<p>Готово!</p><img src="\${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
     } else {
-      comicResult.innerHTML = `<p style="color: #c00;">Модель вернула неожиданный ответ: ${JSON.stringify(data)}</p>`;
+      comicResult.innerHTML = `<p style="color: #c00;">Модель вернула неожиданный ответ: \${JSON.stringify(data)}</p>`;
     }
-
   } catch (e) {
-    comicResult.innerHTML = `<p style="color: #c00;">Ошибка: ${e.message}</p>`;
+    comicResult.innerHTML = `<p style="color: #c00;">Ошибка: \${e.message}</p>`;
   } finally {
     generateComicBtn.disabled = false;
     generateComicBtn.textContent = "Нарисовать комикс";
   }
 });
-
