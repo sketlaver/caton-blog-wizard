@@ -216,7 +216,7 @@ const storyboardError = document.getElementById('storyboard-error');
 const generateComicBtn = document.getElementById('generateComicBtn');
 const comicResult = document.getElementById('comicResult');
 
-// Раскадровка — массив объектов {action, camera, place}
+// Раскадровка — массив объектов {action, camera, place, layout}
 let currentStoryboard = [];
 let dominantFrame = null;
 
@@ -229,24 +229,27 @@ async function generateStoryboard() {
   comicResult.innerHTML = "";
   storyboardEl.innerHTML = "";
 
-  const prompt = `Ты — раскадровщик комикса "CATON".
+  const prompt = `Ты — раскадровщик и дизайнер вёрстки комикса "CATON".
 Персонаж: рыжий кот в очках, 3D Pixar, серьёзный.
 Идея: ${currentIdea}.
 Товар: ${currentData.product}.
 Рубрика: ${currentData.rubric}.
 
-Разбей идею на 4 кадра. Для каждого кадра укажи:
+Разбей идею на 4 кадра и сверстай страницу комикса. Для каждого кадра укажи:
 - frame: действие (только то, что видит камера, максимум 7 слов);
 - camera: ракурс камеры (крупный план, средний план, вид сбоку, снизу, сверху, через плечо, от двери и т.п.);
-- place: место действия (улица, крыльцо, комната, кухня и т.п.). Место может отличаться между кадрами, если история не ломается.
+- place: место действия (улица, крыльцо, комната, кухня и т.п.). Место может отличаться между кадрами, если история не ломается;
+- layout: панель на странице — ориентация и положение (например: "вертикальная, левая верхняя треть", "широкая во всю ширину, нижняя половина", "маленький квадрат справа сверху"). Формы и размеры панелей должны быть РАЗНЫМИ, без равномерной сетки 2x2. Компонуй как стильный разворот журнала.
 
-Затем сам реши, какой кадр самый важный и эмоциональный — он получит самую большую панель на странице.
+Затем сам реши, какой кадр самый важный и эмоциональный — он получит самую большую панель (dominant_frame).
 
 Ответ строго в JSON:
-{"frame1": "...", "camera1": "...", "place1": "...", "frame2": "...", "camera2": "...", "place2": "...", "frame3": "...", "camera3": "...", "place3": "...", "frame4": "...", "camera4": "...", "place4": "...", "dominant_frame": 3}
+{"frame1": "...", "camera1": "...", "place1": "...", "layout1": "...", "frame2": "...", "camera2": "...", "place2": "...", "layout2": "...", "frame3": "...", "camera3": "...", "place3": "...", "layout3": "...", "frame4": "...", "camera4": "...", "place4": "...", "layout4": "...", "dominant_frame": 3}
 
 Пример хорошего ответа:
-{"frame1": "Кот стоит на крыльце с коробкой", "camera1": "средний план", "place1": "крыльцо дома", "frame2": "Кот видит спящего кота на кресле", "camera2": "вид через плечо", "place2": "комната", "frame3": "Кот молча кладёт коробку на пол", "camera3": "крупный план лап", "place3": "комната", "frame4": "Кот уходит в дверь, второй кот держит коробку", "camera4": "общий план от двери", "place4": "комната", "dominant_frame": 3}
+{"frame1": "Кот стоит на крыльце с коробкой", "camera1": "средний план", "place1": "крыльцо дома", "layout1": "большая горизонтальная панель слева вверху, треть страницы", "frame2": "Кот видит спящего кота на кресле", "camera2": "вид через плечо", "place2": "комната", "layout2": "вертикальная панель справа вверху, треть страницы", "frame3": "Кот молча кладёт коробку на пол", "camera3": "крупный план лап", "place3": "комната", "layout3": "широкая панель во всю ширину, середина страницы", "frame4": "Кот уходит в дверь, второй кот держит коробку", "camera4": "общий план от двери", "place4": "комната", "layout4": "горизонтальная панель внизу страницы", "dominant_frame": 3}
+
+Каждая новая раскадровка должна иметь НОВУЮ вёрстку, не повторяющую прошлую.
 
 Выдай только JSON, без лишних слов.`;
 
@@ -276,7 +279,8 @@ async function generateStoryboard() {
     currentStoryboard = [1, 2, 3, 4].map(i => ({
       action: (parsed["frame" + i] || "").trim(),
       camera: (parsed["camera" + i] || "").trim(),
-      place: (parsed["place" + i] || "").trim()
+      place: (parsed["place" + i] || "").trim(),
+      layout: (parsed["layout" + i] || "").trim()
     }));
 
     if (currentStoryboard.some(f => !f.action)) {
@@ -303,7 +307,7 @@ function renderStoryboard() {
 
     const content = document.createElement("div");
     content.className = "content";
-    const meta = [frame.camera, frame.place].filter(Boolean).join(" · ");
+    const meta = [frame.camera, frame.place, frame.layout].filter(Boolean).join(" · ");
     content.innerHTML = `<strong>Кадр ${index + 1}</strong><span>${frame.action}</span>` +
       (meta ? `<span style="display:block; color:#888; font-size:12px; margin-top:4px;">${meta}</span>` : "");
 
@@ -335,7 +339,7 @@ async function refreshFrame(index, btn) {
   btn.textContent = "…";
 
   const context = currentStoryboard.map((f, i) => {
-    const extras = [f.camera, f.place].filter(Boolean).join(", ");
+    const extras = [f.camera, f.place, f.layout].filter(Boolean).join(", ");
     return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
   }).join("\n");
 
@@ -407,14 +411,24 @@ generateComicBtn.addEventListener('click', async () => {
     return `Panel ${i + 1}: ${f.action}${extras.length ? ` — ${extras.join(", ")}` : ""}`;
   }).join("\n");
 
+  const layoutsText = currentStoryboard.map((f, i) => {
+    return `Panel ${i + 1}: ${f.layout || "not specified — decide yourself"}`;
+  }).join("\n");
+
   const imagePrompt = `Create a comic page in high-quality 3D Pixar style.
 
-  LAYOUT & COMPOSITION (MUST FOLLOW):
+  PAGE FORMAT:
+  - Vertical page, aspect ratio 3:4.
+
+  LAYOUT (MUST FOLLOW):
   - Exactly 4 panels telling the story chronologically in reading order.
-  - YOU DECIDE the composition for every generation: panel sizes, shapes, orientations (vertical, horizontal, square), positions and reading order are fully up to you. Design the page like a stylish magazine spread, freshly each time — never repeat the same layout twice.
-  - One panel (the most dramatic/emotional moment of the story) gets the largest area.
+  - The shapes, orientations, sizes and positions of the 4 panels are ALREADY DECIDED for you — follow LAYOUT DETAILS below exactly.
+  - Panels must differ in size and shape, arranged as a stylish magazine spread. A uniform 2x2 grid of equal panels is FORBIDDEN.
   - Thin white gutters between panels and a thin outer border around the whole page. No heavy black comic-style borders around individual panels.
   - Elements (cat's tail, paws, objects) may extend beyond panel edges for dynamic effect.
+
+  LAYOUT DETAILS:
+  ${layoutsText}
 
   CAMERA & BACKGROUNDS (MUST FOLLOW):
   - Every panel uses a DIFFERENT camera angle: mix wide establishing shots, medium shots, close-ups, close-ups from below or above, over-the-shoulder, side and back tracking shots — fresh mix each generation.
