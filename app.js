@@ -7,7 +7,7 @@ async function loadData() {
   try {
     const resProducts = await fetch('products.json');
     productsData = await resProducts.json();
-    
+
     const resPrompts = await fetch('prompts.json');
     promptsData = await resPrompts.json();
   } catch (e) {
@@ -30,7 +30,7 @@ const nextBtn = document.getElementById('nextBtn');
 rubricSelect.addEventListener('change', () => {
   const month = new Date().getMonth() + 1;
   const rubric = rubricSelect.value;
-  
+
   if (productsData && productsData[month] && productsData[month][rubric]) {
     const items = productsData[month][rubric];
     hintText.innerHTML = Array.isArray(items) ? items.map(i => `• ${i}`).join('<br>') : items;
@@ -79,7 +79,7 @@ nextBtn.addEventListener('click', () => {
     link: linkInput.value.trim(),
     adlink: adlinkInput.value.trim()
   };
-  
+
   displayProduct.textContent = currentData.product;
   displayRubric.textContent = currentData.rubric;
   step1.style.display = 'none';
@@ -114,7 +114,7 @@ async function fetchIdeas() {
   refreshBtn.disabled = true;
 
   const rubricPrompt = promptsData ? promptsData[currentData.rubric] : "";
-  
+
   const prompt = `Ты — сценарист проекта "CATON". 
 Персонаж: рыжий кот в очках, 3D Pixar, серьёзный, с достоинством. Стиль: сухой, драматичный, с тонкой самоиронией. Без клоунады.
 
@@ -147,27 +147,27 @@ ${rubricPrompt}
 
     const data = await res.json();
     const text = data.choices?.[0]?.message?.content || "";
-    
+
     let ideas = text.split("\n")
-      .map(s => s.replace(/^[-*•\d.]+\s*/, '').trim()) 
+      .map(s => s.replace(/^[-*•\d.]+\s*/, '').trim())
       .filter(Boolean)
       .slice(0, 5);
 
     renderIdeas(ideas);
     statusEl.textContent = "Готово. Выбери идею или обнови список.";
-    refreshBtn.disabled = false;
   } catch (e) {
     errorEl.textContent = "Ошибка: " + e.message;
     statusEl.textContent = "";
   } finally {
     genBtn.disabled = false;
+    refreshBtn.disabled = false;
   }
 }
 
 function renderIdeas(ideas) {
   ideasEl.innerHTML = "";
   if (!ideas.length) return ideasEl.innerHTML = "<p>Пусто.</p>";
-  
+
   ideas.forEach((idea, i) => {
     const label = document.createElement("label");
     label.className = "idea";
@@ -261,14 +261,16 @@ async function generateStoryboard() {
 
     const data = await res.json();
     const text = data.choices?.[0]?.message?.content || "";
-    
+
     // Извлекаем JSON из ответа (на случай если модель добавила лишний текст)
     const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]);
-      currentStoryboard = [parsed.frame1, parsed.frame2, parsed.frame3, parsed.frame4];
-    } else {
-      throw new Error("Модель не вернула JSON");
+    if (!jsonMatch) throw new Error("Модель не вернула JSON");
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    currentStoryboard = [parsed.frame1, parsed.frame2, parsed.frame3, parsed.frame4];
+
+    if (currentStoryboard.some(f => !f || !String(f).trim())) {
+      throw new Error("Модель вернула раскадровку не в том формате");
     }
 
     renderStoryboard();
@@ -287,15 +289,15 @@ function renderStoryboard() {
   currentStoryboard.forEach((frame, index) => {
     const card = document.createElement("div");
     card.className = "storyboard-card";
-    
+
     const content = document.createElement("div");
     content.className = "content";
     content.innerHTML = `<strong>Кадр ${index + 1}</strong><span>${frame}</span>`;
-    
+
     const refreshBtn = document.createElement("button");
     refreshBtn.textContent = "Обновить";
     refreshBtn.onclick = (e) => refreshFrame(index, e.target);
-    
+
     card.appendChild(content);
     card.appendChild(refreshBtn);
     storyboardEl.appendChild(card);
@@ -305,18 +307,22 @@ function renderStoryboard() {
 async function refreshFrame(index, btn) {
   btn.disabled = true;
   btn.textContent = "…";
-  
+
   const context = currentStoryboard.map((f, i) => `Кадр ${i+1}: ${f}`).join("\n");
-  
-  const prompt = `Ты — раскадровщик комикса "CATON". 
+
+  const prompt = `Ты — раскадровщик комикса "CATON".
 Идея: ${currentIdea}.
 Товар: ${currentData.product}.
 
 Вот текущая раскадровка:
 ${context}
 
-Перепиши ТОЛЬКО кадр ${index + 1}. Сделай его более логичным, смешным или визуальным. Не меняй остальные кадры. Описывай только то, что можно нарисовать. Максимум 7 слов.
-Выдай только новый текст для кадра ${index + 1}, без слов "Кадр ${index + 1}:".`;
+Придумай ПОЛНОСТЬЮ НОВЫЙ вариант кадра ${index + 1}.
+- НЕ перефразируй старый кадр. Нужно новое действие или новый поворот события.
+- Кадр должен по-прежнему соединять предыдущий и следующий кадры (если они есть).
+- Пиши только то, что видно в кадре. Максимум 7 слов.
+
+Выдай только новый текст кадра, без пояснений и без слов "Кадр ${index + 1}:".`;
 
   try {
     const res = await fetch(CONFIG.API_URL, {
@@ -335,10 +341,12 @@ ${context}
 
     const data = await res.json();
     let newFrame = data.choices?.[0]?.message?.content?.trim();
-    
+
     if (newFrame) {
       currentStoryboard[index] = newFrame;
       renderStoryboard();
+    } else {
+      throw new Error("пустой ответ");
     }
   } catch (e) {
     alert("Ошибка обновления кадра: " + e.message);
@@ -357,33 +365,32 @@ approveStoryboardBtn.addEventListener('click', () => {
 
 generateComicBtn.addEventListener('click', async () => {
   if (!currentStoryboard.length) return;
-  
+
   generateComicBtn.disabled = true;
   generateComicBtn.textContent = "Рисую комикс...";
   comicResult.innerHTML = "";
 
   // Формируем сюжет: просто строки действий, без нумерации.
   // Порядок строк = порядок чтения (слева-направо, сверху-вниз).
-  const framesText = currentStoryboard.join("\n"); 
+  const framesText = currentStoryboard.join("\n");
 
-  const imagePrompt = `Create a comic page in high-quality 3D Pixar style. 
-  
+  const imagePrompt = `Create a comic page in high-quality 3D Pixar style.
+
   LAYOUT & COMPOSITION (MUST FOLLOW):
   - 4 asymmetric panels of different sizes and shapes. No grid, no equal squares.
+  - Invent a FRESH composition for this generation: vary panel sizes, shapes, positions, reading order and which panel is dominant. Never default to the same layout twice.
   - One dominant panel (the largest) for the most dramatic/emotional moment of the story.
-  - The other 3 panels are smaller and arranged dynamically around the dominant one.
   - Clean, thin black borders for each panel. Slightly rounded corners are allowed.
   - Elements (cat's tail, paws, objects) can extend beyond the panel borders for dynamic effect.
 
   STORY & CONTENT:
-  - Based on the story below, automatically identify the most important/dramatic moment and make it the dominant (largest) panel. Do not ask me which one; decide based on the emotion.
   - The story unfolds chronologically across the 4 panels.
   - Character: The ginger cat CATON (from reference), wearing glasses and a hoodie. Consistent design across all panels.
-  - Product: \${currentData.product} (from reference). Integrate it naturally into the action.
+  - Product: ${currentData.product} (from reference). Integrate it naturally into the action.
   - Background: American suburban street in autumn/winter. Include the pink neon "CATON" sign in the background of 1-2 panels as part of the environment (not a sticker).
 
   STORY DETAILS:
-  \${framesText}
+  ${framesText}
 
   VISUAL STYLE:
   - Pixar 3D animation style, cinematic lighting, soft shadows, depth of field.
@@ -405,7 +412,7 @@ generateComicBtn.addEventListener('click', async () => {
     const res = await fetch('https://api.zveno.ai/v1/images/generations', {
       method: "POST",
       headers: {
-        "Authorization": `Bearer \${CONFIG.API_KEY}`,
+        "Authorization": `Bearer ${CONFIG.API_KEY}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
@@ -416,23 +423,22 @@ generateComicBtn.addEventListener('click', async () => {
       })
     });
 
-    if (!res.ok) throw new Error(`HTTP \${res.status}: \${await res.text()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
     const data = await res.json();
-    // Исправлено обращение к данным (у разных API структура может отличаться)
-    const imageUrl = data.data?.?.url || data.data?.?.b64_json || data.data?.url || data.data?.b64_json;
-    
+    const item = data.data && data.data[0];
+    const imageUrl = item?.url || item?.b64_json;
+
     if (imageUrl) {
-      const src = imageUrl.startsWith('http') ? imageUrl : `data:image/png;base64,\${imageUrl}`;
-      comicResult.innerHTML = `<p>Готово! Это страница комикса на английском промте.</p><img src="\${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+      const src = imageUrl.startsWith('http') ? imageUrl : `data:image/png;base64,${imageUrl}`;
+      comicResult.innerHTML = `<p>Готово! Это страница комикса на английском промте.</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
     } else {
-      comicResult.innerHTML = `<p style="color: #c00;">Модель вернула неожиданный ответ: \${JSON.stringify(data)}</p>`;
+      comicResult.innerHTML = `<p style="color: #c00;">Модель вернула неожиданный ответ: ${JSON.stringify(data)}</p>`;
     }
   } catch (e) {
-    comicResult.innerHTML = `<p style="color: #c00;">Ошибка: \${e.message}</p>`;
+    comicResult.innerHTML = `<p style="color: #c00;">Ошибка: ${e.message}</p>`;
   } finally {
     generateComicBtn.disabled = false;
     generateComicBtn.textContent = "Нарисовать комикс";
   }
 });
-
