@@ -16,6 +16,18 @@ async function loadData() {
 }
 loadData();
 
+// --- ЗАПРОС К ЗВЕНУ ЧЕРЕЗ ПРОКСИ ---
+// zvenoEndpoint: "text" — чат-модель, "images" — генерация картинок
+async function zvenoFetch(zvenoEndpoint, body) {
+  const res = await fetch(CONFIG.WORKER_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ zvenoEndpoint, body })
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
 // --- ЭЛЕМЕНТЫ ШАГА 1 ---
 const rubricSelect = document.getElementById('rubric');
 const hintText = document.getElementById('hint-text');
@@ -131,21 +143,11 @@ ${rubricPrompt}
 Формат ответа: строго список, каждая идея с новой строки, без нумерации, без кавычек, без тире.`;
 
   try {
-    const res = await fetch(CONFIG.API_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${CONFIG.API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: CONFIG.MODEL,
-        messages: [{ role: "user", content: prompt }]
-      })
+    const data = await zvenoFetch("text", {
+      model: CONFIG.MODEL,
+      messages: [{ role: "user", content: prompt }]
     });
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-
-    const data = await res.json();
     const text = data.choices?.[0]?.message?.content || "";
 
     let ideas = text.split("\n")
@@ -216,7 +218,7 @@ const storyboardError = document.getElementById('storyboard-error');
 const generateComicBtn = document.getElementById('generateComicBtn');
 const comicResult = document.getElementById('comicResult');
 
-// Раскадровка — массив объектов {action, camera, place, layout}
+// Раскадровка — массив объектов {action, camera, place, mood, layout}
 let currentStoryboard = [];
 let dominantFrame = null;
 
@@ -257,37 +259,32 @@ async function generateStoryboard() {
 Разбей идею на 4 кадра и сверстай страницу комикса. Для каждого кадра укажи:
 - frame: действие (только то, что видит камера, максимум 7 слов);
 - camera: ракурс камеры (крупный план, средний план, вид сбоку, снизу, сверху, через плечо, от двери и т.п.);
-- place: место действия (улица, крыльцо, комната, кухня и т.п.). Место может отличаться между кадрами, если история не ломается;
+- place: место действия (улица, крыльцо, комната, кухня и т.п.);
+- mood: выражение морды кота в этом кадре (довольный, сосредоточенный, невозмутимый, удивлённый, сохраняет достоинство и т.п.);
 - layout: панель на странице — ориентация и положение (например: "вертикальная, левая верхняя треть", "широкая во всю ширину, нижняя половина", "маленький квадрат справа сверху"). Формы и размеры панелей должны быть РАЗНЫМИ, без равномерной сетки 2x2. Компонуй как стильный разворот журнала.
+
+ПРАВИЛА НЕПРЕРЫВНОСТИ:
+- Место действия и физика последовательны между кадрами: если кот на столе — он падает на пол; не меняй место без причины в сюжете. История должна читаться как одно непрерывное событие.
+- Фирменная невозмутимость CATON: когда вокруг хаос — лицо кота спокойное и гордое. Паника на морде запрещена всегда.
 
 Затем сам реши, какой кадр самый важный и эмоциональный — он получит самую большую панель (dominant_frame).
 
 Ответ строго в JSON:
-{"frame1": "...", "camera1": "...", "place1": "...", "layout1": "...", "frame2": "...", "camera2": "...", "place2": "...", "layout2": "...", "frame3": "...", "camera3": "...", "place3": "...", "layout3": "...", "frame4": "...", "camera4": "...", "place4": "...", "layout4": "...", "dominant_frame": 3}
+{"frame1": "...", "camera1": "...", "place1": "...", "mood1": "...", "layout1": "...", "frame2": "...", "camera2": "...", "place2": "...", "mood2": "...", "layout2": "...", "frame3": "...", "camera3": "...", "place3": "...", "mood3": "...", "layout3": "...", "frame4": "...", "camera4": "...", "place4": "...", "mood4": "...", "layout4": "...", "dominant_frame": 3}
 
 Пример хорошего ответа:
-{"frame1": "Кот стоит на крыльце с коробкой", "camera1": "средний план", "place1": "крыльцо дома", "layout1": "большая горизонтальная панель слева вверху, треть страницы", "frame2": "Кот видит спящего кота на кресле", "camera2": "вид через плечо", "place2": "комната", "layout2": "вертикальная панель справа вверху, треть страницы", "frame3": "Кот молча кладёт коробку на пол", "camera3": "крупный план лап", "place3": "комната", "layout3": "широкая панель во всю ширину, середина страницы", "frame4": "Кот уходит в дверь, второй кот держит коробку", "camera4": "общий план от двери", "place4": "комната", "layout4": "горизонтальная панель внизу страницы", "dominant_frame": 3}
+{"frame1": "Кот стоит на крыльце с коробкой", "camera1": "средний план", "place1": "крыльцо дома", "mood1": "сосредоточенный", "layout1": "большая горизонтальная панель слева вверху, треть страницы", "frame2": "Кот видит спящего кота на кресле", "camera2": "вид через плечо", "place2": "комната", "mood2": "невозмутимый", "layout2": "вертикальная панель справа вверху, треть страницы", "frame3": "Кот молча кладёт коробку на пол", "camera3": "крупный план лап", "place3": "комната", "mood3": "спокойный", "layout3": "широкая панель во всю ширину, середина страницы", "frame4": "Кот уходит в дверь, второй кот держит коробку", "camera4": "общий план от двери", "place4": "комната", "mood4": "сохраняет достоинство", "layout4": "горизонтальная панель внизу страницы", "dominant_frame": 3}
 
 Каждая новая раскадровка должна иметь НОВУЮ вёрстку, не повторяющую прошлую.
 
 Выдай только JSON, без лишних слов.`;
 
   try {
-    const res = await fetch(CONFIG.API_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${CONFIG.API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: CONFIG.MODEL,
-        messages: [{ role: "user", content: prompt }]
-      })
+    const data = await zvenoFetch("text", {
+      model: CONFIG.MODEL,
+      messages: [{ role: "user", content: prompt }]
     });
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-
-    const data = await res.json();
     const text = data.choices?.[0]?.message?.content || "";
 
     // Извлекаем JSON из ответа (на случай если модель добавила лишний текст)
@@ -299,6 +296,7 @@ async function generateStoryboard() {
       action: (parsed["frame" + i] || "").trim(),
       camera: (parsed["camera" + i] || "").trim(),
       place: (parsed["place" + i] || "").trim(),
+      mood: (parsed["mood" + i] || "").trim(),
       layout: (parsed["layout" + i] || "").trim()
     }));
 
@@ -326,7 +324,7 @@ function renderStoryboard() {
 
     const content = document.createElement("div");
     content.className = "content";
-    const meta = [frame.camera, frame.place, frame.layout].filter(Boolean).join(" · ");
+    const meta = [frame.camera, frame.place, frame.mood, frame.layout].filter(Boolean).join(" · ");
     content.innerHTML = `<strong>Кадр ${index + 1}</strong><span>${frame.action}</span>` +
       (meta ? `<span style="display:block; color:#888; font-size:12px; margin-top:4px;">${meta}</span>` : "");
 
@@ -358,7 +356,7 @@ async function refreshFrame(index, btn) {
   btn.textContent = "…";
 
   const context = currentStoryboard.map((f, i) => {
-    const extras = [f.camera, f.place, f.layout].filter(Boolean).join(", ");
+    const extras = [f.camera, f.place, f.mood, f.layout].filter(Boolean).join(", ");
     return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
   }).join("\n");
 
@@ -373,26 +371,17 @@ ${context}
 - НЕ перефразируй старый кадр. Нужно новое действие или новый поворот события.
 - Можно также сменить ракурс камеры или место действия — это приветствуется.
 - Кадр должен по-прежнему соединять предыдущий и следующий кадры (если они есть).
+- Место действия и физика должны оставаться последовательными (если кот на столе — падает на пол).
 - Пиши только то, что видно в кадре. Максимум 7 слов.
 
 Выдай только новый текст кадра, без пояснений и без слов "Кадр ${index + 1}:".`;
 
   try {
-    const res = await fetch(CONFIG.API_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${CONFIG.API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: CONFIG.MODEL,
-        messages: [{ role: "user", content: prompt }]
-      })
+    const data = await zvenoFetch("text", {
+      model: CONFIG.MODEL,
+      messages: [{ role: "user", content: prompt }]
     });
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    const data = await res.json();
     let newFrame = data.choices?.[0]?.message?.content?.trim();
 
     if (newFrame) {
@@ -428,6 +417,7 @@ generateComicBtn.addEventListener('click', async () => {
     const extras = [];
     if (f.camera) extras.push(`camera: ${f.camera}`);
     if (f.place) extras.push(`setting: ${f.place}`);
+    if (f.mood) extras.push(`expression: ${f.mood}`);
     return `Panel ${i + 1}: ${f.action}${extras.length ? ` — ${extras.join(", ")}` : ""}`;
   }).join("\n");
 
@@ -444,7 +434,8 @@ generateComicBtn.addEventListener('click', async () => {
   - Exactly 4 panels telling the story chronologically in reading order.
   - The shapes, orientations, sizes and positions of the 4 panels are ALREADY DECIDED for you — follow LAYOUT DETAILS below exactly.
   - Panels must differ in size and shape, arranged as a stylish magazine spread. A uniform 2x2 grid of equal panels is FORBIDDEN.
-  - Thin white gutters between panels and a thin outer border around the whole page. No heavy black comic-style borders around individual panels.
+  - Gutters between panels and the page background must be PURE WHITE (#FFFFFF), no cream or beige tones.
+  - Thin outer border around the whole page. No heavy black comic-style borders around individual panels.
   - Elements (cat's tail, paws, objects) may extend beyond panel edges for dynamic effect.
 
   LAYOUT DETAILS:
@@ -452,13 +443,14 @@ generateComicBtn.addEventListener('click', async () => {
 
   CAMERA & BACKGROUNDS (MUST FOLLOW):
   - Every panel uses a DIFFERENT camera angle: mix wide establishing shots, medium shots, close-ups, close-ups from below or above, over-the-shoulder, side and back tracking shots — fresh mix each generation.
-  - Backgrounds change from panel to panel (street, porch, room interior, kitchen, doorway, etc.) as long as the story stays coherent. Follow the camera and setting hints in STORY DETAILS.
+  - Backgrounds change from panel to panel as long as the story stays coherent. Follow the camera and setting hints in STORY DETAILS. The action must stay physically continuous between panels (if the cat is on a table in one panel, he falls onto the floor in the next).
 
   LIGHT & MOOD:
   - Cozy cinematic contrast: cold grey-blue outdoor tones versus warm light, steam and glow around the product. Soft shadows, depth of field, atmospheric particles (leaves, dust, steam).
 
   STORY & CONTENT:
   - Character: The ginger cat CATON (from reference), wearing glasses and a hoodie. Consistent design across all panels.
+  - The cat's facial expression is unique in every panel and matches the story hints (STORY DETAILS, "expression"). Signature trait: unflappable deadpan — even when the world collapses around him, his face stays calm and dignified. The cat NEVER looks panicked.
   - Any other animals, if present, must be rendered in the same stylized 3D Pixar animation style as CATON — never photorealistic.
   - Product: ${currentData.product} (from reference). Integrate it naturally into the action.
   - Street scenes: American suburban street in autumn/winter. Include the pink neon "CATON" sign in the background of 1-2 panels as part of the environment (not a sticker).
@@ -471,7 +463,7 @@ generateComicBtn.addEventListener('click', async () => {
   - High detail, 8k quality, sharp focus on the cat's face and key actions.
 
   STRICT NEGATIVE INSTRUCTIONS (CRITICAL):
-  - NO TEXT of any kind on the image: no numbers, no captions, no speech bubbles, no labels, no watermarks.
+  - NO invented text on the image: no numbers on panels, no captions, no speech bubbles, no labels, no watermarks. Only inscriptions that actually exist on the product photo are allowed.
   - No extra characters or people.
   - No blurry faces or distorted limbs.
   - No photorealistic animals.`;
@@ -496,18 +488,8 @@ generateComicBtn.addEventListener('click', async () => {
   }
 
   try {
-    const res = await fetch('https://api.zveno.ai/v1/images/generations', {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${CONFIG.API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(requestBody)
-    });
+    const data = await zvenoFetch("images", requestBody);
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-
-    const data = await res.json();
     const item = data.data && data.data[0];
     const imageUrl = item?.url || item?.b64_json;
 
