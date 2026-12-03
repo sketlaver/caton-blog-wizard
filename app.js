@@ -372,45 +372,41 @@ ${framesText}
 
 Важно: сохраняй одного и того же кота во всех кадрах. Сделай красиво, кинематографично, с хорошим светом.`;
 
-  const contentArray = [
-    { type: "text", text: imagePrompt }
-  ];
-
-  contentArray.push({
-    type: "image_url",
-    image_url: { url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" }
-  });
-
+  // Собираем референсы для эндпоинта images/generations
+  const refs = ["https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg"];
   if (currentData.productImageBase64) {
-    contentArray.push({
-      type: "image_url",
-      image_url: { url: currentData.productImageBase64 }
-    });
+    refs.push(currentData.productImageBase64);
   }
 
   try {
-    const res = await fetch(CONFIG.API_URL, {
+    // ИСПОЛЬЗУЕМ ЭНДПОИНТ ДЛЯ ГЕНЕРАЦИИ ИЗОБРАЖЕНИЙ
+    const res = await fetch('https://api.zveno.ai/v1/images/generations', {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${CONFIG.API_KEY}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "bytedance-seed/seedream-5-0-lite", 
-        messages: [{ role: "user", content: contentArray }],
-        modalities: ["image", "text"]
+        model: "bytedance-seed/seedream-5-0-lite",
+        prompt: imagePrompt,
+        input_references: refs, // Передаем массив ссылок/Base64 как референсы
+        n: 1
       })
     });
 
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
     const data = await res.json();
-    const imageUrl = data.choices?.[0]?.message?.content;
     
-    if (imageUrl && imageUrl.startsWith('http')) {
-      comicResult.innerHTML = `<p>Готово!</p><img src="${imageUrl}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+    // В ответе images/generations картинка обычно лежит в data[0].url или data[0].b64_json
+    const imageUrl = data.data?.[0]?.url || data.data?.[0]?.b64_json;
+    
+    if (imageUrl) {
+      // Если пришел b64_json, добавляем префикс для отображения
+      const src = imageUrl.startsWith('http') ? imageUrl : `data:image/png;base64,${imageUrl}`;
+      comicResult.innerHTML = `<p>Готово!</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
     } else {
-      comicResult.innerHTML = `<p style="color: #c00;">Модель вернула не картинку. Ответ: ${imageUrl}</p>`;
+      comicResult.innerHTML = `<p style="color: #c00;">Модель вернула неожиданный ответ: ${JSON.stringify(data)}</p>`;
     }
 
   } catch (e) {
