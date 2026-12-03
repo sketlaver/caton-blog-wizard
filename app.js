@@ -216,7 +216,9 @@ const storyboardError = document.getElementById('storyboard-error');
 const generateComicBtn = document.getElementById('generateComicBtn');
 const comicResult = document.getElementById('comicResult');
 
+// Раскадровка — массив объектов {action, camera, place}
 let currentStoryboard = [];
+let dominantFrame = null;
 
 async function generateStoryboard() {
   storyboardError.textContent = "";
@@ -227,20 +229,24 @@ async function generateStoryboard() {
   comicResult.innerHTML = "";
   storyboardEl.innerHTML = "";
 
-  const prompt = `Ты — раскадровщик комикса "CATON". 
+  const prompt = `Ты — раскадровщик комикса "CATON".
 Персонаж: рыжий кот в очках, 3D Pixar, серьёзный.
 Идея: ${currentIdea}.
 Товар: ${currentData.product}.
 Рубрика: ${currentData.rubric}.
 
-Твоя задача: разбить идею на 4 кадра. Пиши только физические действия (что видит камера). 
-Максимум 7 слов на кадр.
+Разбей идею на 4 кадра. Для каждого кадра укажи:
+- frame: действие (только то, что видит камера, максимум 7 слов);
+- camera: ракурс камеры (крупный план, средний план, вид сбоку, снизу, сверху, через плечо, от двери и т.п.);
+- place: место действия (улица, крыльцо, комната, кухня и т.п.). Место может отличаться между кадрами, если история не ломается.
 
-Ответ должен быть строго в формате JSON:
-{"frame1": "действие", "frame2": "действие", "frame3": "действие", "frame4": "действие"}
+Затем сам реши, какой кадр самый важный и эмоциональный — он получит самую большую панель на странице.
+
+Ответ строго в JSON:
+{"frame1": "...", "camera1": "...", "place1": "...", "frame2": "...", "camera2": "...", "place2": "...", "frame3": "...", "camera3": "...", "place3": "...", "frame4": "...", "camera4": "...", "place4": "...", "dominant_frame": 3}
 
 Пример хорошего ответа:
-{"frame1": "Кот пытается запихнуть коробку под диван", "frame2": "Коробка выпирает, кот давит лапой", "frame3": "Из коробки летит конфетти", "frame4": "Кот в конфетти поправляет очки"}
+{"frame1": "Кот стоит на крыльце с коробкой", "camera1": "средний план", "place1": "крыльцо дома", "frame2": "Кот видит спящего кота на кресле", "camera2": "вид через плечо", "place2": "комната", "frame3": "Кот молча кладёт коробку на пол", "camera3": "крупный план лап", "place3": "комната", "frame4": "Кот уходит в дверь, второй кот держит коробку", "camera4": "общий план от двери", "place4": "комната", "dominant_frame": 3}
 
 Выдай только JSON, без лишних слов.`;
 
@@ -267,11 +273,16 @@ async function generateStoryboard() {
     if (!jsonMatch) throw new Error("Модель не вернула JSON");
 
     const parsed = JSON.parse(jsonMatch[0]);
-    currentStoryboard = [parsed.frame1, parsed.frame2, parsed.frame3, parsed.frame4];
+    currentStoryboard = [1, 2, 3, 4].map(i => ({
+      action: (parsed["frame" + i] || "").trim(),
+      camera: (parsed["camera" + i] || "").trim(),
+      place: (parsed["place" + i] || "").trim()
+    }));
 
-    if (currentStoryboard.some(f => !f || !String(f).trim())) {
+    if (currentStoryboard.some(f => !f.action)) {
       throw new Error("Модель вернула раскадровку не в том формате");
     }
+    dominantFrame = parsed.dominant_frame || null;
 
     renderStoryboard();
     storyboardStatus.textContent = "Готово. Проверь кадры.";
@@ -292,7 +303,9 @@ function renderStoryboard() {
 
     const content = document.createElement("div");
     content.className = "content";
-    content.innerHTML = `<strong>Кадр ${index + 1}</strong><span>${frame}</span>`;
+    const meta = [frame.camera, frame.place].filter(Boolean).join(" · ");
+    content.innerHTML = `<strong>Кадр ${index + 1}</strong><span>${frame.action}</span>` +
+      (meta ? `<span style="display:block; color:#888; font-size:12px; margin-top:4px;">${meta}</span>` : "");
 
     const refreshBtn = document.createElement("button");
     refreshBtn.textContent = "Обновить";
@@ -308,7 +321,10 @@ async function refreshFrame(index, btn) {
   btn.disabled = true;
   btn.textContent = "…";
 
-  const context = currentStoryboard.map((f, i) => `Кадр ${i+1}: ${f}`).join("\n");
+  const context = currentStoryboard.map((f, i) => {
+    const extras = [f.camera, f.place].filter(Boolean).join(", ");
+    return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
+  }).join("\n");
 
   const prompt = `Ты — раскадровщик комикса "CATON".
 Идея: ${currentIdea}.
@@ -319,6 +335,7 @@ ${context}
 
 Придумай ПОЛНОСТЬЮ НОВЫЙ вариант кадра ${index + 1}.
 - НЕ перефразируй старый кадр. Нужно новое действие или новый поворот события.
+- Можно также сменить ракурс камеры или место действия — это приветствуется.
 - Кадр должен по-прежнему соединять предыдущий и следующий кадры (если они есть).
 - Пиши только то, что видно в кадре. Максимум 7 слов.
 
@@ -343,7 +360,7 @@ ${context}
     let newFrame = data.choices?.[0]?.message?.content?.trim();
 
     if (newFrame) {
-      currentStoryboard[index] = newFrame;
+      currentStoryboard[index].action = newFrame;
       renderStoryboard();
     } else {
       throw new Error("пустой ответ");
@@ -370,38 +387,47 @@ generateComicBtn.addEventListener('click', async () => {
   generateComicBtn.textContent = "Рисую комикс...";
   comicResult.innerHTML = "";
 
-  // Формируем сюжет: просто строки действий, без нумерации.
-  // Порядок строк = порядок чтения (слева-направо, сверху-вниз).
-  const framesText = currentStoryboard.join("\n");
+  const framesText = currentStoryboard.map((f, i) => {
+    const extras = [];
+    if (f.camera) extras.push(`camera: ${f.camera}`);
+    if (f.place) extras.push(`setting: ${f.place}`);
+    return `Panel ${i + 1}: ${f.action}${extras.length ? ` — ${extras.join(", ")}` : ""}`;
+  }).join("\n");
 
   const imagePrompt = `Create a comic page in high-quality 3D Pixar style.
 
   LAYOUT & COMPOSITION (MUST FOLLOW):
-  - 4 asymmetric panels of different sizes and shapes. No grid, no equal squares.
-  - Invent a FRESH composition for this generation: vary panel sizes, shapes, positions, reading order and which panel is dominant. Never default to the same layout twice.
-  - One dominant panel (the largest) for the most dramatic/emotional moment of the story.
-  - Clean, thin black borders for each panel. Slightly rounded corners are allowed.
-  - Elements (cat's tail, paws, objects) can extend beyond the panel borders for dynamic effect.
+  - Exactly 4 panels telling the story chronologically in reading order.
+  - YOU DECIDE the composition for every generation: panel sizes, shapes, orientations (vertical, horizontal, square), positions and reading order are fully up to you. Design the page like a stylish magazine spread, freshly each time — never repeat the same layout twice.
+  - One panel (the most dramatic/emotional moment of the story) gets the largest area.
+  - Thin white gutters between panels and a thin outer border around the whole page. No heavy black comic-style borders around individual panels.
+  - Elements (cat's tail, paws, objects) may extend beyond panel edges for dynamic effect.
+
+  CAMERA & BACKGROUNDS (MUST FOLLOW):
+  - Every panel uses a DIFFERENT camera angle: mix wide establishing shots, medium shots, close-ups, close-ups from below or above, over-the-shoulder, side and back tracking shots — fresh mix each generation.
+  - Backgrounds change from panel to panel (street, porch, room interior, kitchen, doorway, etc.) as long as the story stays coherent. Follow the camera and setting hints in STORY DETAILS.
+
+  LIGHT & MOOD:
+  - Cozy cinematic contrast: cold grey-blue outdoor tones versus warm light, steam and glow around the product. Soft shadows, depth of field, atmospheric particles (leaves, dust, steam).
 
   STORY & CONTENT:
-  - The story unfolds chronologically across the 4 panels.
   - Character: The ginger cat CATON (from reference), wearing glasses and a hoodie. Consistent design across all panels.
+  - Any other animals, if present, must be rendered in the same stylized 3D Pixar animation style as CATON — never photorealistic.
   - Product: ${currentData.product} (from reference). Integrate it naturally into the action.
-  - Background: American suburban street in autumn/winter. Include the pink neon "CATON" sign in the background of 1-2 panels as part of the environment (not a sticker).
+  - Street scenes: American suburban street in autumn/winter. Include the pink neon "CATON" sign in the background of 1-2 panels as part of the environment (not a sticker).
 
-  STORY DETAILS:
+  STORY DETAILS (follow these hints):
   ${framesText}
 
   VISUAL STYLE:
   - Pixar 3D animation style, cinematic lighting, soft shadows, depth of field.
-  - Atmospheric particles (falling leaves, steam, dust) to connect the panels visually.
   - High detail, 8k quality, sharp focus on the cat's face and key actions.
 
   STRICT NEGATIVE INSTRUCTIONS (CRITICAL):
   - NO TEXT of any kind on the image: no numbers, no captions, no speech bubbles, no labels, no watermarks.
   - No extra characters or people.
   - No blurry faces or distorted limbs.
-  - No grid layout or uniform panel sizes.`;
+  - No photorealistic animals.`;
 
   const refs = ["https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg"];
   if (currentData.productImageBase64) {
