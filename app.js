@@ -459,7 +459,6 @@ generateComicBtn.addEventListener('click', async () => {
         prompt: imagePrompt,
         input_references: refs,
         n: 1,
-        resolution: "1K",
         aspect_ratio: "3:4"
       })
     });
