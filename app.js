@@ -362,29 +362,40 @@ generateComicBtn.addEventListener('click', async () => {
   generateComicBtn.textContent = "Рисую комикс...";
   comicResult.innerHTML = "";
 
-  const framesText = currentStoryboard.map((f, i) => `Кадр ${i+1}: ${f}`).join("\n");
-  
-  const imagePrompt = `Нарисуй кинематографичную страницу комикса в стиле 3D Pixar. 
-  
-  РЕЖИССЁРСКАЯ ЗАДАЧА: Выступи в роли опытного комикс-раскадровщика. Не используй стандартную сетку или таблицу панелей. Смонтируй эти сцены в единую динамичную композицию, где размер и форма каждой панели диктуются драматургией сюжета. 
-  
-  Твоя главная цель — расставить акценты: если в раскадровке есть важный эмоциональный момент или деталь, выдели её максимально крупно (на весь блок или с наложением). Остальные моменты должны быть компактными вставками, дополняющими историю. Пусть панели накладываются друг на друга, уходят за края холста или имеют нестандартную форму для создания динамики.
-  
-  СТИЛЬ: Кинематографичный, детализированный, с красивым светом, эффектом глубины резкости и спецэффектами (частицы, свечение).
-  ПЕРСОНАЖ: Рыжий кот в очках (смотри референс кота).
-  ТОВАР: \${currentData.product} (смотри референс товара).
+  // Формируем сюжет: просто строки действий, без нумерации.
+  // Порядок строк = порядок чтения (слева-направо, сверху-вниз).
+  const framesText = currentStoryboard.join("\n"); 
 
-  СЮЖЕТ (основа для монтажа):
+  const imagePrompt = `Create a comic page in high-quality 3D Pixar style. 
+  
+  LAYOUT & COMPOSITION (MUST FOLLOW):
+  - 4 asymmetric panels of different sizes and shapes. No grid, no equal squares.
+  - One dominant panel (the largest) for the most dramatic/emotional moment of the story.
+  - The other 3 panels are smaller and arranged dynamically around the dominant one.
+  - Clean, thin black borders for each panel. Slightly rounded corners are allowed.
+  - Elements (cat's tail, paws, objects) can extend beyond the panel borders for dynamic effect.
+
+  STORY & CONTENT:
+  - Based on the story below, automatically identify the most important/dramatic moment and make it the dominant (largest) panel. Do not ask me which one; decide based on the emotion.
+  - The story unfolds chronologically across the 4 panels.
+  - Character: The ginger cat CATON (from reference), wearing glasses and a hoodie. Consistent design across all panels.
+  - Product: \${currentData.product} (from reference). Integrate it naturally into the action.
+  - Background: American suburban street in autumn/winter. Include the pink neon "CATON" sign in the background of 1-2 panels as part of the environment (not a sticker).
+
+  STORY DETAILS:
   \${framesText}
 
-  ОСОБЫЕ ТРЕБОВАНИЯ:
-  1. Не нумеруй кадры и не добавляй рамки/границы в виде простой сетки. Границы панелей должны быть частью художественного стиля (разрывы, тени, наложения).
-  2. В одном из самых важных моментов (на усмотрение ИИ, исходя из сюжета) сделай акцент через КРУПНЫЙ ПЛАН на ключевую деталь (например, лапы, товар, взгляд кота).
-  3. В двух любых частях композиции органично впиши неоновую вывеску "CATON" в интерьер (она должна быть частью сцены, а не наклейкой).
-  4. Сохраняй одного и того же кота во всех сценах (единый дизайн персонажа).
-  5. Никаких цифр, номеров кадров или лишнего текста на картинке.`;
+  VISUAL STYLE:
+  - Pixar 3D animation style, cinematic lighting, soft shadows, depth of field.
+  - Atmospheric particles (falling leaves, steam, dust) to connect the panels visually.
+  - High detail, 8k quality, sharp focus on the cat's face and key actions.
 
-  // Собираем референсы для эндпоинта images/generations
+  STRICT NEGATIVE INSTRUCTIONS (CRITICAL):
+  - NO TEXT of any kind on the image: no numbers, no captions, no speech bubbles, no labels, no watermarks.
+  - No extra characters or people.
+  - No blurry faces or distorted limbs.
+  - No grid layout or uniform panel sizes.`;
+
   const refs = ["https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg"];
   if (currentData.productImageBase64) {
     refs.push(currentData.productImageBase64);
@@ -405,15 +416,15 @@ generateComicBtn.addEventListener('click', async () => {
       })
     });
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    if (!res.ok) throw new Error(`HTTP \${res.status}: \${await res.text()}`);
 
     const data = await res.json();
-    
-    const imageUrl = data.data?.?.url || data.data?.?.b64_json;
+    // Исправлено обращение к данным (у разных API структура может отличаться)
+    const imageUrl = data.data?.?.url || data.data?.?.b64_json || data.data?.url || data.data?.b64_json;
     
     if (imageUrl) {
       const src = imageUrl.startsWith('http') ? imageUrl : `data:image/png;base64,\${imageUrl}`;
-      comicResult.innerHTML = `<p>Готово!</p><img src="\${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
+      comicResult.innerHTML = `<p>Готово! Это страница комикса на английском промте.</p><img src="\${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
     } else {
       comicResult.innerHTML = `<p style="color: #c00;">Модель вернула неожиданный ответ: \${JSON.stringify(data)}</p>`;
     }
@@ -424,3 +435,4 @@ generateComicBtn.addEventListener('click', async () => {
     generateComicBtn.textContent = "Нарисовать комикс";
   }
 });
+
