@@ -228,7 +228,7 @@ modelSelect.style.cssText = "width: 100%; padding: 8px; margin-bottom: 12px; dis
 
 const modelOptions = [
   { value: "bytedance-seed/seedream-5-0-lite", label: "Seedream 5.0 Lite (дешёвая)" },
-  { value: "google/gemini-3-pro-image-preview", label: "Nano Banana 3 Pro (~30₽ за картинку)" }
+  { value: "google/gemini-3-pro-image", label: "Nano Banana 3 Pro (~30₽ за картинку)" }
 ];
 
 modelOptions.forEach(o => {
