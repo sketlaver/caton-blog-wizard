@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.2
+// CATON Blog Wizard — app.js v3.3
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.2";
+const WIZARD_VERSION = "3.3";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -50,8 +50,10 @@ let currentData = { rubric: "", product: "", article: "", link: "", adlink: "", 
 let ideas = [];
 let currentIdea = "";
 let currentStoryboard = [];
+let currentLayout = "", currentDominant = 3;
 let lastComicImage = null;
-let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn;
+let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn;
+let ideaReqSeq = 0, storyboardReqSeq = 0, frameReqSeq = 0;
 
 // ---------- Запросы через прокси ----------
 async function zvenoFetch(endpoint, body) {
@@ -166,23 +168,30 @@ function buildIdeaPrompt() {
 }
 
 async function refreshIdeas() {
+  const seq = ++ideaReqSeq;
   statusEl.textContent = "Придумываю идеи…";
   errorEl.textContent = "";
   ideasList.innerHTML = "";
   refreshBtn.disabled = true;
+  genBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
       messages: [{ role: "user", content: buildIdeaPrompt() }]
     });
     const text = data.choices?.[0]?.message?.content || "";
+    if (seq !== ideaReqSeq) return; // устаревший ответ — выбрасываем
     ideas = parseIdeas(text);
     renderIdeas();
   } catch (e) {
+    if (seq !== ideaReqSeq) return;
     errorEl.textContent = "Ошибка: " + e.message;
   } finally {
-    statusEl.textContent = "";
-    refreshBtn.disabled = false;
+    if (seq === ideaReqSeq) {
+      statusEl.textContent = "";
+      refreshBtn.disabled = false;
+      genBtn.disabled = false;
+    }
   }
 }
 genBtn.addEventListener("click", refreshIdeas);
@@ -247,16 +256,18 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 
 Ты придумываешь ЗАМЫСЕЛ страницы. Своими решениями: композиция, ракурсы, места действия, вёрстка панелей.
 
-ДРАМАТУРГИЯ (обязательна):
-- 4 кадра: завязка → нарастание → кульминация (самый яркий кадр) → финал.
-- Первый кадр — уверенный CATON, последний — возвращение достоинства.
+ДРАМАТУРГИЯ (самая важная часть, обязательна):
+- 4 кадра = 4 РАЗНЫХ состояния сцены. Ни один кадр не повторяет позу, место или ситуацию предыдущего — каждое состояние продвигает историю.
+- Дуга эмоций строго по кадрам: кадр 1 — уверенность или ирония; кадр 2 — раздражение, проблема нарастает; кадр 3 — КАТАСТРОФА: комичный шок, недоумение на пике, самый яркий кадр; кадр 4 — достоинство восстановлено, кот как победитель.
+- Обязателен ПОВОРОТ в кадре 3: товар или обстоятельства срабатывают ЧРЕЗМЕРНО — что-то рухнуло, взорвалось, улетело, замело, взбесилось, перегрелось. Событие, которое физически меняет сцену. Не «мелкая неприятность» и не «кот размышляет».
+- Причина катастрофы — товар или физика мира, а не глупость кота. Кот не клоун.
 - Товар встроен в события, а не показан как витрина.
 - Не используй слово «быт» и однокоренные.
 
 ПРАВИЛА ВЁРСТКИ:
-- Никакой равномерной сетки 2x2. Панели разного размера, их части могут выходить за границы, могут быть вложенные или перекрывающиеся зоны, пустые пространства, асимметрия.
-- Один кадр — ДОМИНАНТНЫЙ (занимает заметную площадь страницы). Это кадр-кульминация.
-- ФИНАЛ: 4-й кадр — отдельная ПОЛНОЦЕННАЯ панель (минимум четверть страницы), не вставка в углу. Панели не вкладываются друг в друга так, чтобы финал оказался «маркой на конверте».
+- Никакой равномерной сетки 2x2 и равных полос. Опиши геометрию КОНКРЕТНО, по частям страницы: какая панель занимает какую долю и где стоит (пример: «верхняя половина — одна широкая панель; ниже слева — узкая вертикальная; справа — доминантный кадр на 2/3; финал — широкая панель внизу»).
+- Доминантный кадр — кульминация, не меньше 40% площади страницы.
+- ФИНАЛ: 4-й кадр — отдельная полноценная панель (минимум четверть страницы), не вставка в углу. Панели могут перекрываться и выходить за границы блока.
 
 ЭМОЦИИ КОТА:
 - Выражение морды уникально в каждом кадре и идёт ПО ДУГЕ истории: уверенный или ироничный в начале, раздражённый или недовольный при проблеме, недоумевающий или шокированный в катастрофе, восстанавливающий достоинство в финале.
@@ -281,9 +292,11 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 genStoryboardBtn.addEventListener("click", refreshStoryboard);
 
 async function refreshStoryboard() {
+  const seq = ++storyboardReqSeq;
   storyboardError.textContent = "";
   storyboardEl.innerHTML = "";
   storyboardStatus.textContent = "Составляю раскадровку…";
+  genStoryboardBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
@@ -292,6 +305,9 @@ async function refreshStoryboard() {
     let raw = data.choices?.[0]?.message?.content || "";
     raw = raw.replace(/```json|```/g, "").trim();
     const sb = JSON.parse(raw);
+    if (seq !== storyboardReqSeq) return;
+    currentLayout = sb.layout || "";
+    currentDominant = Number(sb.dominant_frame) || 3;
     currentStoryboard = [1, 2, 3, 4].map(i => ({
       action: sb[`frame${i}`]?.action || "",
       camera: sb[`frame${i}`]?.camera || "",
@@ -302,9 +318,13 @@ async function refreshStoryboard() {
     renderStoryboard();
     approveStoryboardBtn.style.display = "block";
   } catch (e) {
+    if (seq !== storyboardReqSeq) return;
     storyboardError.textContent = "Ошибка: " + e.message;
   } finally {
-    storyboardStatus.textContent = "";
+    if (seq === storyboardReqSeq) {
+      storyboardStatus.textContent = "";
+      genStoryboardBtn.disabled = false;
+    }
   }
 }
 
@@ -346,6 +366,7 @@ function renderStoryboard() {
 }
 
 async function refreshFrame(index, customAction) {
+  const seq = ++frameReqSeq;
   storyboardError.textContent = "";
   storyboardStatus.textContent = "Обновляю кадр…";
   try {
@@ -368,6 +389,7 @@ async function refreshFrame(index, customAction) {
     });
     let raw = (data.choices?.[0]?.message?.content || "").replace(/```json|```/g, "").trim();
     const f = JSON.parse(raw);
+    if (seq !== frameReqSeq) return;
     currentStoryboard[index] = {
       action: f.action || currentStoryboard[index].action,
       camera: f.camera || "",
@@ -377,9 +399,10 @@ async function refreshFrame(index, customAction) {
     };
     renderStoryboard();
   } catch (e) {
+    if (seq !== frameReqSeq) return;
     storyboardError.textContent = "Ошибка: " + e.message;
   } finally {
-    storyboardStatus.textContent = "";
+    if (seq === frameReqSeq) storyboardStatus.textContent = "";
   }
 }
 
@@ -446,7 +469,7 @@ STORY DETAILS:
 - Idea: ${currentIdea}
 - Panels:
 ${buildFramesText()}
-- Dominant panel: the climax panel (usually panel 3), visually largest.
+${currentLayout ? `- Page layout (FOLLOW EXACTLY): ${currentLayout}\n` : ""}- Dominant panel: panel ${currentDominant} — visually largest (at least 40% of the page).
 
 LAYOUT RULES:
 - STRICTLY follow the panel layout: varying panel sizes, asymmetric composition. NO uniform 2x2 grid. NO thick black borders — use thin white gutters between panels and a thin outer frame.
@@ -456,7 +479,7 @@ LAYOUT RULES:
 - Between panels: continuous place, lighting and physics — it is one scene evolving.
 
 CHARACTER & CONSEQUENCE RULES:
-- The cat's facial expression is unique in every panel, follows the story hints ("expression" in the panel list) and the emotional arc: confident start, mild irritation at the problem, puzzlement or comic shock during the catastrophe, dignity restored in the finale. Expressions must differ from panel to panel. The finale always shows composure and dignity.
+- The cat's facial expression is unique in every panel and MUST escalate along the arc: confident/ironic in panel 1, clearly irritated in panel 2, comic shock or puzzlement at its peak in panel 3 (the catastrophe is a big physical event, not a mild inconvenience), dignity restored in panel 4. Expressions must differ visibly from panel to panel. If the storyboard hints are milder than this arc, follow the arc.
 - The cat NEVER looks like a hysterical meme cat: no slobbering panic, no cartoonish clowning. Even shock must be stylish.
 - The product is part of the story, shown in use, not as a showcase.
 
@@ -537,6 +560,31 @@ generateComicBtn.addEventListener("click", async () => {
   historyRefreshBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;";
   historyRefreshBtn.addEventListener("click", () => generateHistory(true));
   comicResult.parentNode.insertBefore(historyRefreshBtn, historyResult.nextSibling);
+
+  historyCopyBtn = document.createElement("button");
+  historyCopyBtn.textContent = "Копировать историю";
+  historyCopyBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;";
+  historyCopyBtn.addEventListener("click", async () => {
+    const text = historyResult.textContent.trim();
+    if (!text) return;
+    const done = () => {
+      historyCopyBtn.textContent = "Скопировано ✓";
+      setTimeout(() => { historyCopyBtn.textContent = "Копировать историю"; }, 2000);
+    };
+    try {
+      await navigator.clipboard.writeText(text);
+      done();
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      done();
+    }
+  });
+  comicResult.parentNode.insertBefore(historyCopyBtn, historyRefreshBtn.nextSibling);
 })();
 
 function buildStoryPrompt() {
@@ -568,7 +616,7 @@ ${storyboardText}
 — Товар — не вещь, а артефакт с чрезмерной мощностью: решает проблему абсурдным способом. Правильная подача: «это был всего лишь вентилятор, пока он не решил изменить климат района».
 — Тон: сухой, мемуарный, слегка высокомерный хроникёр собственных бедствий. Короткие фразы, лёгкий пафос, дозированная самоирония. Он не унижает себя первым: не «я дурак», а «некоторые обстоятельства были недооценены».
 — Примеры интонации: «Сначала всё выглядело прилично. Это была ошибка.», «Я не паниковал. Времени не было.», «У товара оказался характер.», «Всё под контролем. Почти.», «Я рассчитывал на вечер. Получил легенду.»
-— Словарь: ситуация, обстоятельства, план, регламент, достойно, неприемлемо, уровень, комфорт, контроль, мощность, характер, последствия, крайне, избыточно, чрезмерно, «к вещи появились вопросы», «дальше началось странное».
+— Словарь (использовать как приправу, НЕ как основу): ситуация, обстоятельства, план, регламент, достойно, неприемлемо, уровень, комфорт, контроль, мощность, характер, последствия, крайне, избыточно, чрезмерно, «к вещи появились вопросы», «дальше началось странное». Максимум 2–3 слов из словаря на весь пост. Запрещено нанизывать канцелярит в каждой строке — так текст превращается в пародию на кота.
 — Запрещено: «жесть», «капец», «лол», «офигел» и любой чат-сленг; суетливая паника; клоунада; слово «быт» и однокоренные; объяснять шутку слишком длинно.
 — Фишки: поправляет очки после хаоса; пауза перед реакцией; поза победителя в финале; короткий холодный комментарий после катастрофы.
 
@@ -577,6 +625,8 @@ ${storyboardText}
 2. История первична. Товар — часть истории, не реклама. Никаких «этот товар…», «купите», «отличный».
 3. Заголовок строго: «ДНЕВНИК CATON.» и следующей строкой «Тема: <короткая ироничная тема>». Без номера записи.
 4. Объём: 6–10 коротких строк.
+4а. Не пиши звуковые эффекты картинки в тексте («Звук ВЖУХ» запрещено писать словами): звук живёт на картинке, а не в дневнике.
+4б. Конкретика вместо абстракций: называй, что именно случилось (что рухнуло, куда улетело, что заискрило). Юмор — в реакции кота на конкретную деталь, а не в перечислении состояний. Абстрактные слова из словаря — точечно, максимум 2–3 на пост, не подряд.
 ${adPart}
 6. Если картинка расходится с замыслом — пиши так, чтобы история читалась по картинке.
 7. Не используй слова «панель», «кадр» и нумерацию кадров.
@@ -611,6 +661,7 @@ async function generateHistory() {
     historyResult.textContent = text;
     historyResult.style.display = "block";
     historyRefreshBtn.style.display = "block";
+    historyCopyBtn.style.display = "block";
   } catch (e) {
     historyError.textContent = "Ошибка: " + e.message;
   } finally {
