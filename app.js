@@ -1,519 +1,594 @@
-let productsData = null;
-let promptsData = null;
-let currentData = { rubric: '', product: '', article: '', link: '', adlink: '', productImageBase64: null };
+// ============================================================
+// CATON Blog Wizard — app.js v3.0
+// Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
+// ============================================================
 
-// --- ЗАГРУЗКА ДАННЫХ ---
-async function loadData() {
-  try {
-    const resProducts = await fetch('products.json');
-    productsData = await resProducts.json();
+const WIZARD_VERSION = "v3.0";
+const CONFIG = {
+  WORKER_URL: "https://d5db3r95sijvc4tetpci.kocrdvxt.apigw.yandexcloud.net",
+  MODEL: "deepseek/deepseek-v4.1-flash",
+  COMIC_MODELS: [
+    { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
+    { id: "google/gemini-3-pro-image", label: "Gemini Image (дороже, детали)" }
+  ]
+};
 
-    const resPrompts = await fetch('prompts.json');
-    promptsData = await resPrompts.json();
-  } catch (e) {
-    console.error('Ошибка загрузки данных', e);
-  }
-}
-loadData();
+// ---------- Элементы ----------
+const rubricSelect = document.getElementById("rubric");
+const productInput = document.getElementById("product");
+const articleInput = document.getElementById("article");
+const linkInput = document.getElementById("link");
+const adlinkInput = document.getElementById("adlink");
+const productImage = document.getElementById("productImage");
+const productPreview = document.getElementById("productPreview");
+const nextBtn = document.getElementById("nextBtn");
+const step1 = document.getElementById("step1");
+const step2 = document.getElementById("step2");
+const step3 = document.getElementById("step3");
+const ideaLabel = document.getElementById("ideaLabel");
+const ideaInput = document.getElementById("idea");
+const ideaStatus = document.getElementById("ideaStatus");
+const ideaError = document.getElementById("ideaError");
+const refreshIdeaBtn = document.getElementById("refreshIdeaBtn");
+const ideasList = document.getElementById("ideasList");
+const backToFormBtn = document.getElementById("backToFormBtn");
+const toStoryboardBtn = document.getElementById("toStoryboardBtn");
+const storyboardEl = document.getElementById("storyboard");
+const comicBtn = document.getElementById("comicBtn");
+const comicStatus = document.getElementById("comicStatus");
+const comicError = document.getElementById("comicError");
+const comicResult = document.getElementById("comicResult");
+const backToIdeasBtn = document.getElementById("backToIdeasBtn");
 
-// --- ЗАПРОС К ЗВЕНУ ЧЕРЕЗ ПРОКСИ ---
-// zvenoEndpoint: "text" — чат-модель, "images" — генерация картинок
-async function zvenoFetch(zvenoEndpoint, body) {
+let currentData = { rubric: "", product: "", article: "", link: "", adlink: "", productImageBase64: "" };
+let ideas = [];
+let currentIdea = "";
+let currentStoryboard = [];
+let lastComicImage = null;
+
+// ---------- Запросы через прокси ----------
+async function zvenoFetch(endpoint, body) {
   const res = await fetch(CONFIG.WORKER_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ zvenoEndpoint, body })
+    body: JSON.stringify({ zvenoEndpoint: endpoint, body })
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new Error(`HTTP ${res.status}: ${t.slice(0, 300)}`);
+  }
   return res.json();
 }
 
-// --- ЭЛЕМЕНТЫ ШАГА 1 ---
-const rubricSelect = document.getElementById('rubric');
-const hintText = document.getElementById('hint-text');
-const productInput = document.getElementById('product');
-const productImageInput = document.getElementById('productImage');
-const articleInput = document.getElementById('article');
-const linkInput = document.getElementById('link');
-const adlinkInput = document.getElementById('adlink');
-const nextBtn = document.getElementById('nextBtn');
-
-// Обновление подсказок
-rubricSelect.addEventListener('change', () => {
-  const month = new Date().getMonth() + 1;
-  const rubric = rubricSelect.value;
-
-  if (productsData && productsData[month] && productsData[month][rubric]) {
-    const items = productsData[month][rubric];
-    hintText.innerHTML = Array.isArray(items) ? items.map(i => `• ${i}`).join('<br>') : items;
-  } else {
-    hintText.textContent = "Для этого месяца список еще не добавлен. Ищи по своему вкусу!";
-  }
-});
-
-// Чтение фото товара в Base64
-productImageInput.addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    currentData.productImageBase64 = event.target.result;
-  };
-  reader.readAsDataURL(file);
-});
-
-// Проверка полей
-function checkForm() {
-  const isFilled = productInput.value.trim() && articleInput.value.trim() && linkInput.value.trim() && adlinkInput.value.trim();
-  nextBtn.disabled = !isFilled;
-}
-
-[productInput, articleInput, linkInput, adlinkInput].forEach(el => {
-  el.addEventListener('input', checkForm);
-});
-
-// --- ПЕРЕХОДЫ МЕЖДУ ЭКРАНАМИ ---
-const step1 = document.getElementById('step-1');
-const step2 = document.getElementById('step-2');
-const step3 = document.getElementById('step-3');
-const displayProduct = document.getElementById('displayProduct');
-const displayRubric = document.getElementById('displayRubric');
-const displayIdea = document.getElementById('displayIdea');
-const backBtn = document.getElementById('backBtn');
-const backToIdeasBtn = document.getElementById('backToIdeasBtn');
-
-nextBtn.addEventListener('click', () => {
-  currentData = {
-    ...currentData,
-    rubric: rubricSelect.value,
-    product: productInput.value.trim(),
-    article: articleInput.value.trim(),
-    link: linkInput.value.trim(),
-    adlink: adlinkInput.value.trim()
-  };
-
-  displayProduct.textContent = currentData.product;
-  displayRubric.textContent = currentData.rubric;
-  step1.style.display = 'none';
-  step2.style.display = 'block';
-});
-
-backBtn.addEventListener('click', () => {
-  step2.style.display = 'none';
-  step1.style.display = 'block';
-});
-
-backToIdeasBtn.addEventListener('click', () => {
-  step3.style.display = 'none';
-  step2.style.display = 'block';
-});
-
-// --- ЛОГИКА ИДЕЙ (ШАГ 2) ---
-const genBtn = document.getElementById('genBtn');
-const refreshBtn = document.getElementById('refreshBtn');
-const statusEl = document.getElementById('status');
-const errorEl = document.getElementById('error');
-const ideasEl = document.getElementById('ideas');
-const customIdeaInput = document.getElementById('customIdea');
-const toStoryboardBtn = document.getElementById('toStoryboardBtn');
-
-let currentIdea = "";
-
-async function fetchIdeas() {
-  errorEl.textContent = "";
-  statusEl.textContent = "Генерирую идеи…";
-  genBtn.disabled = true;
-  refreshBtn.disabled = true;
-
-  const rubricPrompt = promptsData ? promptsData[currentData.rubric] : "";
-
-  const prompt = `Ты — сценарист проекта "CATON". 
-Персонаж: рыжий кот в очках, 3D Pixar, серьёзный, с достоинством. Стиль: сухой, драматичный, с тонкой самоиронией. Без клоунады.
-
-Твоя задача:
-${rubricPrompt}
-
-Товар: ${currentData.product}.
-
-ПРАВИЛА:
-1. Каждая идея — до 7 слов.
-2. Никаких крон, тронов, магии, луны и философии. Только быт.
-3. Идея должна быть смешной и абсурдной, но в рамках твоей рубрики.
-
-Формат ответа: строго список, каждая идея с новой строки, без нумерации, без кавычек, без тире.`;
-
-  try {
-    const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
-      messages: [{ role: "user", content: prompt }]
-    });
-
-    const text = data.choices?.[0]?.message?.content || "";
-
-    let ideas = text.split("\n")
-      .map(s => s.replace(/^[-*•\d.]+\s*/, '').trim())
-      .filter(Boolean)
-      .slice(0, 5);
-
-    renderIdeas(ideas);
-    statusEl.textContent = "Готово. Выбери идею или обнови список.";
-  } catch (e) {
-    errorEl.textContent = "Ошибка: " + e.message;
-    statusEl.textContent = "";
-  } finally {
-    genBtn.disabled = false;
-    refreshBtn.disabled = false;
-  }
-}
-
-function renderIdeas(ideas) {
-  ideasEl.innerHTML = "";
-  if (!ideas.length) return ideasEl.innerHTML = "<p>Пусто.</p>";
-
-  ideas.forEach((idea, i) => {
-    const label = document.createElement("label");
-    label.className = "idea";
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = "idea";
-    radio.value = idea;
-    radio.addEventListener("change", () => {
-      customIdeaInput.value = "";
-      toStoryboardBtn.disabled = false;
-      currentIdea = idea;
-    });
-    const span = document.createElement("span");
-    span.textContent = idea;
-    label.appendChild(radio);
-    label.appendChild(span);
-    ideasEl.appendChild(label);
+// ---------- Загрузка данных ----------
+async function loadData() {
+  const [p, pr] = await Promise.all([
+    fetch("products.json").then(r => r.json()),
+    fetch("prompts.json").then(r => r.json())
+  ]);
+  products = p;
+  prompts = pr;
+  Object.keys(pr).forEach(r => {
+    const opt = document.createElement("option");
+    opt.value = r; opt.textContent = r;
+    rubricSelect.appendChild(opt);
   });
 }
 
-genBtn.addEventListener("click", fetchIdeas);
-refreshBtn.addEventListener("click", fetchIdeas);
-customIdeaInput.addEventListener("input", () => {
-  document.querySelectorAll('input[name="idea"]').forEach(r => r.checked = false);
-  toStoryboardBtn.disabled = true;
-  if (customIdeaInput.value.trim()) {
-    toStoryboardBtn.disabled = false;
-    currentIdea = customIdeaInput.value.trim();
-  }
+let products = {};
+let prompts = {};
+
+// ---------- Шаг 1: версия и подсказки ----------
+(function injectStep1Extras() {
+  const versionTag = document.createElement("div");
+  versionTag.style.cssText = "text-align:center;color:#999;font-size:12px;margin-bottom:12px;letter-spacing:0.5px;";
+  versionTag.textContent = `CATON Wizard ${WIZARD_VERSION}`;
+  step1.insertBefore(versionTag, step1.firstChild);
+
+  const optNote = document.createElement("p");
+  optNote.style.cssText = "font-size:12px;color:#888;margin-top:10px;";
+  optNote.textContent = "Поля «Артикул», «Ссылка Ozon» и «Рекламная строка» можно пропустить. Фото товара — обязательно.";
+  step1.appendChild(optNote);
+})();
+
+function checkForm() {
+  // Обязательно: название товара + фото. Остальное — опционально.
+  const ok = productInput.value.trim().length > 0 && currentData.productImageBase64;
+  nextBtn.disabled = !ok;
+}
+
+productInput.addEventListener("input", checkForm);
+productImage.addEventListener("change", checkForm);
+checkForm();
+
+productImage.addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    currentData.productImageBase64 = ev.target.result;
+    productPreview.src = ev.target.result;
+    productPreview.style.display = "block";
+    checkForm();
+  };
+  r.readAsDataURL(f);
 });
 
-toStoryboardBtn.addEventListener('click', () => {
-  if (!currentIdea) return;
-  displayIdea.textContent = currentIdea;
-  step2.style.display = 'none';
-  step3.style.display = 'block';
-  generateStoryboard();
+// ---------- Шаг 2: идеи ----------
+nextBtn.addEventListener("click", () => {
+  currentData.rubric = rubricSelect.value;
+  currentData.product = productInput.value.trim();
+  currentData.article = articleInput.value.trim();
+  currentData.link = linkInput.value.trim();
+  currentData.adlink = adlinkInput.value.trim();
+  step1.style.display = "none";
+  step2.style.display = "block";
+  refreshIdeas();
 });
 
-// --- ЛОГИКА РАСКАДРОВКИ (ШАГ 3) ---
-const genStoryboardBtn = document.getElementById('genStoryboardBtn');
-const approveStoryboardBtn = document.getElementById('approveStoryboardBtn');
-const storyboardEl = document.getElementById('storyboard');
-const storyboardStatus = document.getElementById('storyboard-status');
-const storyboardError = document.getElementById('storyboard-error');
-const generateComicBtn = document.getElementById('generateComicBtn');
-const comicResult = document.getElementById('comicResult');
-
-// Раскадровка — массив объектов {action, camera, place, mood, layout}
-let currentStoryboard = [];
-let dominantFrame = null;
-
-// --- ВЫБОР МОДЕЛИ КАРТИНКИ (появляется на шаге 3) ---
-const modelSelect = document.createElement("select");
-modelSelect.style.cssText = "width: 100%; padding: 8px; margin-bottom: 12px; display: none;";
-
-const modelOptions = [
-  { value: "bytedance-seed/seedream-5-0-lite", label: "Seedream 5.0 Lite (дешёвая)" },
-  { value: "google/gemini-3-pro-image", label: "Nano Banana 3 Pro (~30₽ за картинку)" }
-];
-
-modelOptions.forEach(o => {
-  const opt = document.createElement("option");
-  opt.value = o.value;
-  opt.textContent = o.label;
-  modelSelect.appendChild(opt);
+backToFormBtn.addEventListener("click", () => {
+  step2.style.display = "none";
+  step1.style.display = "block";
 });
 
-generateComicBtn.parentNode.insertBefore(modelSelect, generateComicBtn);
+function buildIdeaPrompt() {
+  const r = currentData.rubric;
+  const rubricPrompt = prompts[r] || "";
+  const ad = currentData.adlink ? `\nРекламная строка (можно использовать): ${currentData.adlink}` : "";
+  return `${rubricPrompt}
 
-async function generateStoryboard() {
-  storyboardError.textContent = "";
-  storyboardStatus.textContent = "Генерирую раскадровку…";
-  genStoryboardBtn.disabled = true;
-  approveStoryboardBtn.style.display = 'none';
-  generateComicBtn.style.display = 'none';
-  modelSelect.style.display = 'none';
-  comicResult.innerHTML = "";
-  storyboardEl.innerHTML = "";
+Товар: ${currentData.product}${ad}
 
-  const prompt = `Ты — раскадровщик и дизайнер вёрстки комикса "CATON".
-Персонаж: рыжий кот в очках, 3D Pixar, серьёзный.
-Идея: ${currentIdea}.
-Товар: ${currentData.product}.
-Рубрика: ${currentData.rubric}.
+Ты придумываешь ИДЕЮ поста для блога кота CATON.
 
-Разбей идею на 4 кадра и сверстай страницу комикса. Для каждого кадра укажи:
-- frame: действие (только то, что видит камера, максимум 7 слов);
-- camera: ракурс камеры (крупный план, средний план, вид сбоку, снизу, сверху, через плечо, от двери и т.п.);
-- place: место действия (улица, крыльцо, комната, кухня и т.п.);
-- mood: выражение морды кота в этом кадре (довольный, сосредоточенный, невозмутимый, удивлённый, сохраняет достоинство и т.п.);
-- layout: панель на странице — ориентация и положение (например: "вертикальная, левая верхняя треть", "широкая во всю ширину, нижняя половина", "маленький квадрат справа сверху"). Формы и размеры панелей должны быть РАЗНЫМИ, без равномерной сетки 2x2. Компонуй как стильный разворот журнала.
+ПРАВИЛА:
+1. Идея — это короткий сюжет: уверенный старт → раздражение → недоумение → катастрофа эпического масштаба → возвращение достоинства в финале.
+2. Товар встроен в сюжет как артефакт с чрезмерной мощностью, а не показан как витрина.
+3. Не используй слово «быт» и однокоренные.
+4. Юмор — это ЭМОЦИОНАЛЬНАЯ ЛОГИКА КОТА: CATON реагирует как кот. Ему плевать на человеческие ценности. Подарок? Мелочь. Коробка? Вот это событие. Смешно не «что случилось», а «как на это реагирует кот» и что он при этом ценит.
 
-ПРАВИЛА НЕПРЕРЫВНОСТИ:
-- Место действия и физика последовательны между кадрами: если кот на столе — он падает на пол; не меняй место без причины в сюжете. История должна читаться как одно непрерывное событие.
-- Фирменная невозмутимость CATON: когда вокруг хаос — лицо кота спокойное и гордое. Паника на морде запрещена всегда.
+Верни 3 идеи. Каждая: заголовок-тема одной строкой + краткое описание (2–3 предложения).
+Формат:
+1. [Тема] — [описание]
+2. ...
+3. ...`;
+}
 
-Затем сам реши, какой кадр самый важный и эмоциональный — он получит самую большую панель (dominant_frame).
-
-Ответ строго в JSON:
-{"frame1": "...", "camera1": "...", "place1": "...", "mood1": "...", "layout1": "...", "frame2": "...", "camera2": "...", "place2": "...", "mood2": "...", "layout2": "...", "frame3": "...", "camera3": "...", "place3": "...", "mood3": "...", "layout3": "...", "frame4": "...", "camera4": "...", "place4": "...", "mood4": "...", "layout4": "...", "dominant_frame": 3}
-
-Пример хорошего ответа:
-{"frame1": "Кот стоит на крыльце с коробкой", "camera1": "средний план", "place1": "крыльцо дома", "mood1": "сосредоточенный", "layout1": "большая горизонтальная панель слева вверху, треть страницы", "frame2": "Кот видит спящего кота на кресле", "camera2": "вид через плечо", "place2": "комната", "mood2": "невозмутимый", "layout2": "вертикальная панель справа вверху, треть страницы", "frame3": "Кот молча кладёт коробку на пол", "camera3": "крупный план лап", "place3": "комната", "mood3": "спокойный", "layout3": "широкая панель во всю ширину, середина страницы", "frame4": "Кот уходит в дверь, второй кот держит коробку", "camera4": "общий план от двери", "place4": "комната", "mood4": "сохраняет достоинство", "layout4": "горизонтальная панель внизу страницы", "dominant_frame": 3}
-
-Каждая новая раскадровка должна иметь НОВУЮ вёрстку, не повторяющую прошлую.
-
-Выдай только JSON, без лишних слов.`;
-
+async function refreshIdeas() {
+  ideaStatus.textContent = "Придумываю идеи…";
+  ideaError.textContent = "";
+  ideasList.innerHTML = "";
   try {
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
-      messages: [{ role: "user", content: prompt }]
+      messages: [{ role: "user", content: buildIdeaPrompt() }]
     });
-
     const text = data.choices?.[0]?.message?.content || "";
-
-    // Извлекаем JSON из ответа (на случай если модель добавила лишний текст)
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("Модель не вернула JSON");
-
-    const parsed = JSON.parse(jsonMatch[0]);
-    currentStoryboard = [1, 2, 3, 4].map(i => ({
-      action: (parsed["frame" + i] || "").trim(),
-      camera: (parsed["camera" + i] || "").trim(),
-      place: (parsed["place" + i] || "").trim(),
-      mood: (parsed["mood" + i] || "").trim(),
-      layout: (parsed["layout" + i] || "").trim()
-    }));
-
-    if (currentStoryboard.some(f => !f.action)) {
-      throw new Error("Модель вернула раскадровку не в том формате");
-    }
-    dominantFrame = parsed.dominant_frame || null;
-
-    renderStoryboard();
-    storyboardStatus.textContent = "Готово. Проверь кадры.";
-    approveStoryboardBtn.style.display = 'block';
+    ideas = parseIdeas(text);
+    renderIdeas();
   } catch (e) {
-    storyboardError.textContent = "Ошибка: " + e.message;
-    storyboardStatus.textContent = "";
+    ideaError.textContent = "Ошибка: " + e.message;
   } finally {
-    genStoryboardBtn.disabled = false;
+    ideaStatus.textContent = "";
+  }
+}
+refreshIdeaBtn.addEventListener("click", refreshIdeas);
+
+function parseIdeas(text) {
+  const lines = text.split("\n").filter(l => /^\s*\d+[.)]/.test(l));
+  const list = lines.map(l => l.replace(/^\s*\d+[.)]\s*/, "").trim());
+  return list.length ? list : [text.trim()];
+}
+
+function renderIdeas() {
+  ideas.forEach((idea, i) => {
+    const card = document.createElement("div");
+    card.className = "idea-card";
+    const t = document.createElement("p");
+    t.textContent = idea;
+    card.appendChild(t);
+    const btn = document.createElement("button");
+    btn.textContent = "Выбрать";
+    btn.addEventListener("click", () => {
+      currentIdea = idea;
+      card.style.borderColor = "#4caf50";
+      document.querySelectorAll(".idea-card").forEach(c => c.style.borderColor = "");
+      card.style.borderColor = "#4caf50";
+      toStoryboardBtn.disabled = false;
+    });
+    card.appendChild(btn);
+    ideasList.appendChild(card);
+  });
+}
+
+toStoryboardBtn.addEventListener("click", () => {
+  step2.style.display = "none";
+  step3.style.display = "block";
+  refreshStoryboard();
+});
+
+// ---------- Шаг 3: раскадровка ----------
+backToIdeasBtn.addEventListener("click", () => {
+  step3.style.display = "none";
+  step2.style.display = "block";
+});
+
+function buildStoryboardPrompt() {
+  const r = currentData.rubric;
+  const rubricPrompt = prompts[r] || "";
+  return `Ты — раскадровщик комикса CATON (4 кадра, вертикаль 3:4, один пост — одна картинка).
+Рубрика: ${r}
+Промт рубрики: ${rubricPrompt}
+Товар: ${currentData.product}
+Идея: ${currentIdea}
+${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` : ""}
+
+Ты придумываешь ЗАМЫСЕЛ страницы. Своими решениями: композиция, ракурсы, места действия, вёрстка панелей.
+
+ДРАМАТУРГИЯ (обязательна):
+- 4 кадра: завязка → нарастание → кульминация (самый яркий кадр) → финал.
+- Первый кадр — уверенный CATON, последний — возвращение достоинства.
+- Товар встроен в события, а не показан как витрина.
+- Не используй слово «быт» и однокоренные.
+
+ПРАВИЛА ВЁРСТКИ:
+- Никакой равномерной сетки 2x2. Панели разного размера, их части могут выходить за границы, могут быть вложенные или перекрывающиеся зоны, пустые пространства, асимметрия.
+- Один кадр — DOMИНАНТНЫЙ (занимает заметную площадь страницы). Это кадр-кульминация.
+- ФИНАЛ: 4-й кадр — отдельная ПОЛНОЦЕННАЯ панель (минимум четверть страницы), не вставка в углу. Панели не вкладываются друг в друга так, чтобы финал оказался «маркой на конверте».
+
+ЭМОЦИИ КОТА:
+- Выражение морды уникально в каждом кадре и идёт ПО ДУГЕ истории: уверенный или ироничный в начале, раздражённый или недовольный при проблеме, недоумевающий или шокированный в катастрофе, восстанавливающий достоинство в финале.
+- Шок и удивление — можно. Суетливая паника и клоунада — нет. В финальном кадре — всегда достоинство.
+
+ЗВУКИ (словарь):
+БАМ, БУМ, ШМЯХ (удар, падение) | ШУХ, ТРЕСЬ (скольжение, рывок) | ХРУСЬ (хруст, треск) | ПШШ (лопание, шипение, поток воздуха) | ВЖЖ, ФШШ (гудение, поток воздуха) | ДЗЫНЬ (звон, металл, стекло) | КАП, ХЛЮП (капли, лужа) | ТУК-ТУК (шаги, стук) | ВЖУХ (внезапное появление или исчезновение).
+Правила: максимум ОДИН звук на всю страницу; звук должен физически соответствовать событию кадра; в тихих моментах — "—"; никаких других звуков.
+
+Верни СТРОГО JSON без markdown:
+{
+  "layout": "краткое описание вёрстки страницы",
+  "dominant_frame": 1-4,
+  "frame1": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"},
+  "frame2": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"},
+  "frame3": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "ШУХ"},
+  "frame4": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"}
+}
+Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
+}
+
+async function refreshStoryboard() {
+  comicError.textContent = "";
+  storyboardEl.innerHTML = "";
+  const r = currentData.rubric;
+  try {
+    const data = await zvenoFetch("text", {
+      model: CONFIG.MODEL,
+      messages: [{ role: "user", content: buildStoryboardPrompt() }]
+    });
+    let raw = data.choices?.[0]?.message?.content || "";
+    raw = raw.replace(/```json|```/g, "").trim();
+    const sb = JSON.parse(raw);
+    currentStoryboard = [1, 2, 3, 4].map(i => ({
+      action: sb[`frame${i}`]?.action || "",
+      camera: sb[`frame${i}`]?.camera || "",
+      place: sb[`frame${i}`]?.place || "",
+      mood: sb[`frame${i}`]?.mood || "",
+      sound: sb[`frame${i}`]?.sound || "—"
+    }));
+    renderStoryboard();
+  } catch (e) {
+    comicError.textContent = "Ошибка: " + e.message;
   }
 }
 
 function renderStoryboard() {
   storyboardEl.innerHTML = "";
-  currentStoryboard.forEach((frame, index) => {
+  currentStoryboard.forEach((f, i) => {
+    const block = document.createElement("div");
+    block.style.cssText = "width:100%;margin-bottom:20px;";
+
     const card = document.createElement("div");
     card.className = "storyboard-card";
+    const extras = [f.camera, f.place, f.mood].filter(x => x).join(" · ");
+    const soundLabel = f.sound && f.sound !== "—" ? `<div style="color:#c47f00;font-size:12px;margin-top:4px;">звук: ${f.sound}</div>` : "";
+    card.innerHTML = `<div style="font-size:12px;color:#999;">Кадр ${i + 1}</div>
+      <p><strong>${f.action}</strong></p>
+      ${extras ? `<div style="color:#666;font-size:13px;">${extras}</div>` : ""}
+      ${soundLabel}`;
+    block.appendChild(card);
 
-    const content = document.createElement("div");
-    content.className = "content";
-    const meta = [frame.camera, frame.place, frame.mood, frame.layout].filter(Boolean).join(" · ");
-    content.innerHTML = `<strong>Кадр ${index + 1}</strong><span>${frame.action}</span>` +
-      (meta ? `<span style="display:block; color:#888; font-size:12px; margin-top:4px;">${meta}</span>` : "");
-
-    // Ручной ввод своего варианта кадра
+    // Поле своего варианта — ПОД карточкой, на всю ширину
+    const editor = document.createElement("div");
+    editor.style.cssText = "width:100%;margin-top:10px;box-sizing:border-box;";
     const input = document.createElement("input");
     input.type = "text";
-    input.value = frame.action;
     input.placeholder = "Свой вариант кадра…";
-    input.style.cssText = "width: 100%; margin-top: 8px; padding: 8px; box-sizing: border-box;";
-    input.addEventListener("input", () => {
-      if (input.value.trim()) {
-        currentStoryboard[index].action = input.value.trim();
-      }
-    });
+    input.style.cssText = "width:100%;box-sizing:border-box;padding:10px;";
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;margin-top:8px;";
+    const btn = document.createElement("button");
+    btn.textContent = "Обновить кадр";
+    btn.addEventListener("click", () => refreshFrame(i, input.value));
+    row.appendChild(btn);
+    editor.appendChild(input);
+    editor.appendChild(row);
+    block.appendChild(editor);
 
-    const refreshBtn = document.createElement("button");
-    refreshBtn.textContent = "Обновить";
-    refreshBtn.onclick = (e) => refreshFrame(index, e.target);
-
-    card.appendChild(content);
-    card.appendChild(input);
-    card.appendChild(refreshBtn);
-    storyboardEl.appendChild(card);
+    storyboardEl.appendChild(block);
   });
 }
 
-async function refreshFrame(index, btn) {
-  btn.disabled = true;
-  btn.textContent = "…";
-
-  const context = currentStoryboard.map((f, i) => {
-    const extras = [f.camera, f.place, f.mood, f.layout].filter(Boolean).join(", ");
-    return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
-  }).join("\n");
-
-  const prompt = `Ты — раскадровщик комикса "CATON".
-Идея: ${currentIdea}.
-Товар: ${currentData.product}.
-
-Вот текущая раскадровка:
-${context}
-
-Придумай ПОЛНОСТЬЮ НОВЫЙ вариант кадра ${index + 1}.
-- НЕ перефразируй старый кадр. Нужно новое действие или новый поворот события.
-- Можно также сменить ракурс камеры или место действия — это приветствуется.
-- Кадр должен по-прежнему соединять предыдущий и следующий кадры (если они есть).
-- Место действия и физика должны оставаться последовательными (если кот на столе — падает на пол).
-- Пиши только то, что видно в кадре. Максимум 7 слов.
-
-Выдай только новый текст кадра, без пояснений и без слов "Кадр ${index + 1}:".`;
-
+async function refreshFrame(index, customAction) {
+  comicError.textContent = "";
+  comicStatus.textContent = "Обновляю кадр…";
   try {
+    const action = customAction && customAction.trim() ? customAction.trim() : currentStoryboard[index].action;
+    if (customAction && customAction.trim()) currentStoryboard[index].action = customAction.trim();
+    const r = currentData.rubric;
+    const rubricPrompt = prompts[r] || "";
+    const prompt = `Обнови раскадровку комикса CATON. Придумай СВЕЖИЙ вариант для кадра ${index + 1} (полностью новая сцена, не перефраз).
+
+Рубрика: ${r}
+Промт рубрики: ${rubricPrompt}
+Товар: ${currentData.product}
+Идея: ${currentIdea}
+Текущая раскадровка: ${JSON.stringify(currentStoryboard)}
+
+Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры.
+Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"}`;
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
       messages: [{ role: "user", content: prompt }]
     });
-
-    let newFrame = data.choices?.[0]?.message?.content?.trim();
-
-    if (newFrame) {
-      currentStoryboard[index].action = newFrame;
-      renderStoryboard();
-    } else {
-      throw new Error("пустой ответ");
-    }
+    let raw = (data.choices?.[0]?.message?.content || "").replace(/```json|```/g, "").trim();
+    const f = JSON.parse(raw);
+    currentStoryboard[index] = {
+      action: f.action || currentStoryboard[index].action,
+      camera: f.camera || "",
+      place: f.place || "",
+      mood: f.mood || "",
+      sound: f.sound || "—"
+    };
+    renderStoryboard();
   } catch (e) {
-    alert("Ошибка обновления кадра: " + e.message);
-    btn.disabled = false;
-    btn.textContent = "Обновить";
+    comicError.textContent = "Ошибка: " + e.message;
+  } finally {
+    comicStatus.textContent = "";
   }
 }
 
-genStoryboardBtn.addEventListener("click", generateStoryboard);
-
-// --- ЛОГИКА ГЕНЕРАЦИИ КОМИКСА (ШАГ 4) ---
-approveStoryboardBtn.addEventListener('click', () => {
-  generateComicBtn.style.display = 'block';
-  modelSelect.style.display = 'block';
-  approveStoryboardBtn.style.display = 'none';
-});
-
-generateComicBtn.addEventListener('click', async () => {
-  if (!currentStoryboard.length) return;
-
-  generateComicBtn.disabled = true;
-  generateComicBtn.textContent = "Рисую комикс...";
-  comicResult.innerHTML = "";
-
-  const framesText = currentStoryboard.map((f, i) => {
-    const extras = [];
-    if (f.camera) extras.push(`camera: ${f.camera}`);
-    if (f.place) extras.push(`setting: ${f.place}`);
-    if (f.mood) extras.push(`expression: ${f.mood}`);
-    return `Panel ${i + 1}: ${f.action}${extras.length ? ` — ${extras.join(", ")}` : ""}`;
-  }).join("\n");
-
-  const layoutsText = currentStoryboard.map((f, i) => {
-    return `Panel ${i + 1}: ${f.layout || "not specified — decide yourself"}`;
-  }).join("\n");
-
-  const imagePrompt = `Create a comic page in high-quality 3D Pixar style.
-
-  PAGE FORMAT:
-  - Vertical page, aspect ratio 3:4.
-
-  LAYOUT (MUST FOLLOW):
-  - Exactly 4 panels telling the story chronologically in reading order.
-  - The shapes, orientations, sizes and positions of the 4 panels are ALREADY DECIDED for you — follow LAYOUT DETAILS below exactly.
-  - Panels must differ in size and shape, arranged as a stylish magazine spread. A uniform 2x2 grid of equal panels is FORBIDDEN.
-  - Gutters between panels and the page background must be PURE WHITE (#FFFFFF), no cream or beige tones.
-  - Thin outer border around the whole page. No heavy black comic-style borders around individual panels.
-  - Elements (cat's tail, paws, objects) may extend beyond panel edges for dynamic effect.
-
-  LAYOUT DETAILS:
-  ${layoutsText}
-
-  CAMERA & BACKGROUNDS (MUST FOLLOW):
-  - Every panel uses a DIFFERENT camera angle: mix wide establishing shots, medium shots, close-ups, close-ups from below or above, over-the-shoulder, side and back tracking shots — fresh mix each generation.
-  - Backgrounds change from panel to panel as long as the story stays coherent. Follow the camera and setting hints in STORY DETAILS. The action must stay physically continuous between panels (if the cat is on a table in one panel, he falls onto the floor in the next).
-
-  LIGHT & MOOD:
-  - Cozy cinematic contrast: cold grey-blue outdoor tones versus warm light, steam and glow around the product. Soft shadows, depth of field, atmospheric particles (leaves, dust, steam).
-
-  STORY & CONTENT:
-  - Character: The ginger cat CATON (from reference), wearing glasses and a hoodie. Consistent design across all panels.
-  - The cat's facial expression is unique in every panel and matches the story hints (STORY DETAILS, "expression"). Signature trait: unflappable deadpan — even when the world collapses around him, his face stays calm and dignified. The cat NEVER looks panicked.
-  - Any other animals, if present, must be rendered in the same stylized 3D Pixar animation style as CATON — never photorealistic.
-  - Product: ${currentData.product} (from reference). Integrate it naturally into the action.
-  - Street scenes: American suburban street in autumn/winter. Include the pink neon "CATON" sign in the background of 1-2 panels as part of the environment (not a sticker).
-
-  STORY DETAILS (follow these hints):
-  ${framesText}
-
-  VISUAL STYLE:
-  - Pixar 3D animation style, cinematic lighting, soft shadows, depth of field.
-  - High detail, 8k quality, sharp focus on the cat's face and key actions.
-
-  STRICT NEGATIVE INSTRUCTIONS (CRITICAL):
-  - NO invented text on the image: no numbers on panels, no captions, no speech bubbles, no labels, no watermarks. Only inscriptions that actually exist on the product photo are allowed.
-  - No extra characters or people.
-  - No blurry faces or distorted limbs.
-  - No photorealistic animals.`;
-
-  const refs = ["https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg"];
-  if (currentData.productImageBase64) {
-    refs.push(currentData.productImageBase64);
+// ---------- Генерация комикса ----------
+const modelSelectId = "modelSelect";
+(function ensureModelSelect() {
+  let sel = document.getElementById(modelSelectId);
+  if (!sel) {
+    sel = document.createElement("select");
+    sel.id = modelSelectId;
+    sel.style.cssText = "width:100%;padding:10px;margin-bottom:8px;";
+    comicBtn.parentNode.insertBefore(sel, comicBtn);
+    CONFIG.COMIC_MODELS.forEach(m => {
+      const o = document.createElement("option");
+      o.value = m.id; o.textContent = m.label;
+      sel.appendChild(o);
+    });
   }
+})();
 
-  // Параметры зависят от выбранной модели:
-  // - у gemini-3-pro есть resolution, у seedream-lite его нельзя слать (HTTP 400)
-  const imageModel = modelSelect.value;
-  const requestBody = {
-    model: imageModel,
-    prompt: imagePrompt,
-    input_references: refs,
+function buildFramesText() {
+  return currentStoryboard.map((f, i) => {
+    const parts = [`frame ${i + 1}: ${f.action}`];
+    if (f.camera) parts.push(`camera: ${f.camera}`);
+    if (f.place) parts.push(`place: ${f.place}`);
+    if (f.mood) parts.push(`expression: ${f.mood}`);
+    if (f.sound && f.sound !== "—") parts.push(`sound: ${f.sound}`);
+    return "- " + parts.join(", ");
+  }).join("\n");
+}
+
+function buildImagePrompt() {
+  const r = currentData.rubric;
+  const rubricPrompt = prompts[r] || "";
+  const sounds = currentStoryboard.map((f, i) => ({ panel: i + 1, sound: f.sound })).filter(s => s.sound && s.sound !== "—");
+  const soundText = sounds.length === 0
+    ? "No sound captions on this page."
+    : `Draw the onomatopoeia "${sounds[0].sound}" in panel ${sounds[0].panel}, in bold comic lettering. Placement, color and style of the lettering are entirely up to you — make it beautiful and consistent with the page. It must be readable and must not overlap the cat's face.`;
+
+  return `Comic book page, 4 panels, asymmetric editorial layout on a PURE WHITE page background with thin white gutters. 3D Pixar animation style. Vertical 3:4 aspect ratio.
+
+MAIN CHARACTER (STRICT REFERENCE):
+${getCatReference()}
+
+STORY DETAILS:
+- Product shown: ${currentData.product}
+- Rubric: ${r}. Rubric prompt: ${rubricPrompt}
+- Idea: ${currentIdea}
+- Panels:
+${buildFramesText()}
+- Dominant panel: panel ${currentStoryboard.indexOf(currentStoryboard[0]) !== -1 ? getDominant() : 3}
+
+LAYOUT RULES:
+- STRICTLY follow the panel layout: varying panel sizes, asymmetric composition. NO uniform 2x2 grid. NO thick black borders — use thin white gutters between panels and a thin outer frame.
+- The dominant panel is the visually largest and most detailed.
+- Change camera angles and locations between panels; backgrounds must differ.
+- The neon sign "CATON" may appear in the background of 1-2 panels (not all).
+- Between panels: continuous place, lighting and physics — it is one scene evolving.
+
+CHARACTER & CONSEQUENCE RULES:
+- The cat's facial expression is unique in every panel, follows the story hints ("expression" in the panel list) and the emotional arc: confident start, mild irritation at the problem, puzzlement or comic shock during the catastrophe, dignity restored in the finale. Expressions must differ from panel to panel. The finale always shows composure and dignity.
+- The cat NEVER looks like a hysterical meme cat: no slobbering panic, no cartoonish clowning. Even shock must be stylish.
+- The product is part of the story, shown in use, not as a showcase.
+
+COMIC EFFECTS (ALLOWED AND ENCOURAGED):
+- Classic comic visual effects are welcome: speed lines, small impact stars, sparkles, glow, steam, sweat drops, motion trails.
+- Use them sparingly and with taste: effects should highlight the key moment (usually the dominant panel), not fill every panel.
+- Effects are pure graphics only.
+
+SOUND EFFECT (FOLLOW EXACTLY):
+${soundText}
+
+STRICT NEGATIVE:
+- NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo, (b) the neon "CATON" sign, (c) the single sound word specified in SOUND EFFECT (if any). No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words.
+- No photorealistic other animals; any other animals must be 3D Pixar style, not photoreal.
+- The cat must be clearly recognizable in every panel: same face, glasses, hoodie, confident dignity.`;
+}
+
+function getDominant() {
+  // dominant_frame больше не хранится отдельно — роль выполняет кадр-кульминация (3-й)
+  return 3;
+}
+
+function getCatReference() {
+  // Краткий референс-блок (полная версия — в библии персонажа)
+  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, уши торчком, очки с тонкой оправой, синее худи. 3D Pixar render, мягкое студийное освещение, характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. Всегда серьёзное лицо с лёгкой иронией.`;
+}
+
+comicBtn.addEventListener("click", async () => {
+  comicStatus.textContent = "Рисую комикс…";
+  comicError.textContent = "";
+  comicResult.innerHTML = "";
+  comicBtn.disabled = true;
+  const model = document.getElementById(modelSelectId).value;
+  const body = {
+    model,
+    prompt: buildImagePrompt(),
+    input_references: [
+      { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
+      { image_url: currentData.productImageBase64 }
+    ],
     n: 1,
     aspect_ratio: "3:4"
   };
-  if (imageModel.startsWith("google/")) {
-    requestBody.resolution = "1K";
-  }
-
+  if (model.startsWith("google/")) body.resolution = "1K";
   try {
-    const data = await zvenoFetch("images", requestBody);
-
-    const item = data.data && data.data[0];
-    const imageUrl = item?.url || item?.b64_json;
-
-    if (imageUrl) {
-      const src = imageUrl.startsWith('http') ? imageUrl : `data:image/png;base64,${imageUrl}`;
-
-      // Показываем картинку и её реальные размеры — чтобы видеть, применился ли формат 3:4
-      const img = new Image();
-      img.src = src;
-      img.onload = () => {
-        const w = img.naturalWidth;
-        const h = img.naturalHeight;
-        comicResult.innerHTML = `<p>Готово (${imageModel})! Формат: <strong>${w}×${h}</strong> — это ${w === h ? "квадрат 1:1 (параметр формата не сработал)" : Math.round(w / h * 100) / 100 + " — вертикаль, всё хорошо"}</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
-      };
-      img.onerror = () => {
-        comicResult.innerHTML = `<p>Готово!</p><img src="${src}" style="max-width: 100%; border-radius: 8px; margin-top: 12px;">`;
-      };
-    } else {
-      comicResult.innerHTML = `<p style="color: #c00;">Модель вернула неожиданный ответ: ${JSON.stringify(data)}</p>`;
-    }
+    const data = await zvenoFetch("images", body);
+    const item = data?.data?.[0];
+    const src = item?.url || (item?.b64_json ? `data:image/jpeg;base64,${item.b64_json}` : null);
+    if (!src) throw new Error("не найден URL картинки");
+    lastComicImage = src;
+    const img = document.createElement("img");
+    img.src = src;
+    img.style.cssText = "width:100%;border-radius:12px;";
+    comicResult.appendChild(img);
+    historyBtn.style.display = "block";
   } catch (e) {
-    comicResult.innerHTML = `<p style="color: #c00;">Ошибка: ${e.message}</p>`;
+    comicError.textContent = "Ошибка: " + e.message;
   } finally {
-    generateComicBtn.disabled = false;
-    generateComicBtn.textContent = "Нарисовать комикс";
+    comicBtn.disabled = false;
+    comicStatus.textContent = "";
   }
+});
+
+// ---------- Шаг «История» ----------
+(function injectHistoryUI() {
+  historyBtn = document.createElement("button");
+  historyBtn.textContent = "Написать историю";
+  historyBtn.style.cssText = "display:none;width:100%;margin-top:16px;padding:12px;";
+  historyBtn.addEventListener("click", () => generateHistory());
+  comicResult.parentNode.insertBefore(historyBtn, comicResult.nextSibling);
+
+  historyStatus = document.createElement("div");
+  historyStatus.style.cssText = "color:#666;font-size:13px;margin-top:8px;";
+  comicResult.parentNode.insertBefore(historyStatus, historyBtn.nextSibling);
+
+  historyError = document.createElement("div");
+  historyError.style.cssText = "color:#d32f2f;font-size:13px;margin-top:6px;";
+  comicResult.parentNode.insertBefore(historyError, historyStatus.nextSibling);
+
+  historyResult = document.createElement("div");
+  historyResult.style.cssText = "display:none;margin-top:12px;padding:16px;background:#fafafa;border-radius:12px;line-height:1.6;white-space:pre-wrap;";
+  comicResult.parentNode.insertBefore(historyResult, historyError.nextSibling);
+
+  historyRefreshBtn = document.createElement("button");
+  historyRefreshBtn.textContent = "Обновить историю";
+  historyRefreshBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;";
+  historyRefreshBtn.addEventListener("click", () => generateHistory(true));
+  comicResult.parentNode.insertBefore(historyRefreshBtn, historyResult.nextSibling);
+})();
+
+let historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn;
+
+function buildStoryPrompt() {
+  const r = currentData.rubric;
+  const rubricPrompt = prompts[r] || "";
+  const storyboardText = currentStoryboard.map((f, i) => {
+    const extras = [f.camera, f.place, f.mood, f.sound !== "—" ? `звук: ${f.sound}` : ""]
+      .filter(x => x).join(", ");
+    return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
+  }).join("\n");
+
+  const adPart = currentData.adlink
+    ? `5. В самом конце, отдельной строкой, добавь рекламную строку-мостик и ссылку: ${currentData.adlink}. Панч перед ссылкой — шутка, продолжающая историю, а не «купите».`
+    : `5. Рекламной ссылки нет: финальный панч просто самозакрывается шуткой.`;
+
+  return `Ты — голос CATON, летописец его дневника. На входе: готовая страница комикса (приложена как картинка) и раскадровка (ЗАМЫСЕЛ сцены).
+
+РАСКРАДРОВКА (замысел):
+${storyboardText}
+
+Рубрика: ${r}
+Промт рубрики: ${rubricPrompt}
+Товар: ${currentData.product}
+Идея: ${currentIdea}
+
+ГОЛОС (карточка персонажа):
+— CATON — серьёзный герой в несерьёзной вселенной. Не клоун: клоунский мир вокруг него. Он не побеждает абсурд — он сохраняет достоинство внутри него.
+— Драматургия дугой: уверенный старт → раздражение → недоумение → катастрофа эпического масштаба → возвращение достоинства в финале.
+— Товар — не вещь, а артефакт с чрезмерной мощностью: решает проблему абсурдным способом. Правильная подача: «это был всего лишь вентилятор, пока он не решил изменить климат района».
+— Тон: сухой, мемуарный, слегка высокомерный хроникёр собственных бедствий. Короткие фразы, лёгкий пафос, дозированная самоирония. Он не унижает себя первым: не «я дурак», а «некоторые обстоятельства были недооценены».
+— Примеры интонации: «Сначала всё выглядело прилично. Это была ошибка.», «Я не паниковал. Времени не было.», «У товара оказался характер.», «Всё под контролем. Почти.», «Я рассчитывал на вечер. Получил легенду.»
+— Словарь: ситуация, обстоятельства, план, регламент, достойно, неприемлемо, уровень, комфорт, контроль, мощность, характер, последствия, крайне, избыточно, чрезмерно, «к вещи появились вопросы», «дальше началось странное».
+— Запрещено: «жесть», «капец», «лол», «офигел» и любой чат-сленг; суетливая паника; клоунада; слово «быт» и однокоренные; объяснять шутку слишком длинно.
+— Фишки: поправляет очки после хаоса; пауза перед реакцией; поза победителя в финале; короткий холодный комментарий после катастрофы.
+
+ТРЕБОВАНИЯ К ТЕКСТУ:
+1. Это ИСТОРИЯ, а не описание картинки. Не пересказывай, что нарисовано. Опиши события, причины, последствия и эмоцию кота. Картинка — иллюстрация, а не сюжет.
+2. История первична. Товар — часть истории, не реклама. Никаких «этот товар…», «купите», «отличный».
+3. Заголовок строго: «ДНЕВНИК CATON.» и следующей строкой «Тема: <короткая ироничная тема>». Без номера записи.
+4. Объём: 6–10 коротких строк.
+${adPart}
+6. Если картинка расходится с замыслом — пиши так, чтобы история читалась по картинке.
+7. Не используй слова «панель», «кадр» и нумерацию кадров.
+
+Выдай только текст поста, без пояснений и без кавычек.`;
+}
+
+async function generateHistory() {
+  if (!lastComicImage) {
+    historyError.textContent = "Сначала сгенерируйте страницу комикса.";
+    return;
+  }
+  historyBtn.disabled = true;
+  historyBtn.style.display = "none";
+  historyRefreshBtn.disabled = true;
+  historyError.textContent = "";
+  historyStatus.textContent = "Изучаю страницу и пишу историю…";
+  try {
+    const data = await zvenoFetch("text", {
+      model: CONFIG.MODEL,
+      messages: [{
+        role: "user",
+        content: [
+          { type: "text", text: buildStoryPrompt() },
+          { type: "image_url", image_url: { url: lastComicImage } }
+        ]
+      }]
+    });
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new Error("пустой ответ");
+    historyResult.textContent = text;
+    historyResult.style.display = "block";
+    historyRefreshBtn.style.display = "block";
+  } catch (e) {
+    historyError.textContent = "Ошибка: " + e.message;
+  } finally {
+    historyBtn.disabled = false;
+    historyBtn.style.display = "block";
+    historyStatus.textContent = "";
+    historyRefreshBtn.disabled = false;
+  }
+}
+
+// ---------- Старт ----------
+loadData().catch(e => {
+  ideaError.textContent = "Не удалось загрузить данные: " + e.message;
 });
