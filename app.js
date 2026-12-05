@@ -4,14 +4,12 @@
 // ============================================================
 
 const WIZARD_VERSION = "v3.1";
-const CONFIG = {
-  WORKER_URL: "https://d5db3r95sijvc4tetpci.kocrdvxt.apigw.yandexcloud.net",
-  MODEL: "deepseek/deepseek-v4.1-flash",
-  COMIC_MODELS: [
-    { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
-    { id: "google/gemini-3-pro-image", label: "Gemini Image (дороже, детали)" }
-  ]
-};
+// CONFIG уже объявлен в config.js — только дополняем его
+CONFIG.COMIC_MODELS = [
+  { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
+  { id: "google/gemini-3-pro-image", label: "Gemini Image (дороже, детали)" }
+];
+
 
 // ---------- Элементы (id из index.html) ----------
 const step1 = document.getElementById("step-1");
