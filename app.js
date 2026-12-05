@@ -479,6 +479,8 @@ comicBtn.addEventListener("click", async () => {
 });
 
 // ---------- Шаг «История» ----------
+let historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn;
+
 (function injectHistoryUI() {
   historyBtn = document.createElement("button");
   historyBtn.textContent = "Написать историю";
@@ -505,7 +507,7 @@ comicBtn.addEventListener("click", async () => {
   comicResult.parentNode.insertBefore(historyRefreshBtn, historyResult.nextSibling);
 })();
 
-let historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn;
+
 
 function buildStoryPrompt() {
   const r = currentData.rubric;
