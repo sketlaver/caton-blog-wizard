@@ -1,15 +1,14 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.1
+// CATON Blog Wizard — app.js v3.2
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "v3.1";
-// CONFIG уже объявлен в config.js — только дополняем его
+const WIZARD_VERSION = "3.2";
+// CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
   { id: "google/gemini-3-pro-image", label: "Gemini Image (дороже, детали)" }
 ];
-
 
 // ---------- Элементы (id из index.html) ----------
 const step1 = document.getElementById("step-1");
@@ -92,7 +91,7 @@ rubricSelect.addEventListener("change", updateHint);
 (function injectStep1Extras() {
   const versionTag = document.createElement("div");
   versionTag.style.cssText = "text-align:center;color:#999;font-size:12px;margin-bottom:12px;letter-spacing:0.5px;";
-  versionTag.textContent = `CATON Wizard ${WIZARD_VERSION}`;
+  versionTag.textContent = `CATON Wizard v${WIZARD_VERSION}`;
   step1.insertBefore(versionTag, step1.firstChild);
 
   const optNote = document.createElement("p");
@@ -154,19 +153,16 @@ function buildIdeaPrompt() {
 
 Товар: ${currentData.product}${ad}
 
-Ты придумываешь ИДЕЮ поста для блога кота CATON.
+Дополнительное правило юмора: смешно не «что случилось», а «как на это реагирует кот». CATON реагирует как кот: ему плевать на человеческие ценности. Подарок? Мелочь. Коробка? Вот это событие. Идея должна показывать эмоцию или странную ценность кота.
+Не используй слово «быт» и однокоренные.
 
-ПРАВИЛА:
-1. Идея — это короткий сюжет: уверенный старт → раздражение → недоумение → катастрофа эпического масштаба → возвращение достоинства в финале.
-2. Товар встроен в сюжет как артефакт с чрезмерной мощностью, а не показан как витрина.
-3. Не используй слово «быт» и однокоренные.
-4. Юмор — это ЭМОЦИОНАЛЬНАЯ ЛОГИКА КОТА: CATON реагирует как кот. Ему плевать на человеческие ценности. Подарок? Мелочь. Коробка? Вот это событие. Смешно не «что случилось», а «как на это реагирует кот» и что он при этом ценит.
-
-Верни 5 идей. Каждая: заголовок-тема одной строкой + краткое описание (2–3 предложения).
+Выдай РОВНО ОДИН нумерованный список: 5 коротких идей (до 7 слов каждая), как указано в промте рубрики. Без описаний, без второго списка, без заголовков, без пояснений.
 Формат:
-1. [Тема] — [описание]
-2. ...
-5. ...`;
+1. идея
+2. идея
+3. идея
+4. идея
+5. идея`;
 }
 
 async function refreshIdeas() {
@@ -199,23 +195,28 @@ function parseIdeas(text) {
 }
 
 function renderIdeas() {
+  ideasList.innerHTML = "";
   ideas.forEach(idea => {
-    const card = document.createElement("div");
-    card.className = "idea-card";
-    const t = document.createElement("p");
-    t.textContent = idea;
-    card.appendChild(t);
-    const btn = document.createElement("button");
-    btn.textContent = "Выбрать";
-    btn.addEventListener("click", () => {
+    const row = document.createElement("div");
+    row.className = "idea"; // стиль из style.css: рамка, отступы, курсор
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "ideaChoice";
+    const span = document.createElement("span");
+    span.style.cssText = "flex:1;font-size:14px;";
+    span.textContent = idea;
+    row.appendChild(radio);
+    row.appendChild(span);
+    const select = () => {
       currentIdea = idea;
       customIdea.value = "";
-      document.querySelectorAll(".idea-card").forEach(c => c.style.borderColor = "");
-      card.style.borderColor = "#4caf50";
+      radio.checked = true;
+      document.querySelectorAll("#ideas .idea").forEach(c => c.style.background = "#fff");
+      row.style.background = "#e8f5e9";
       toStoryboardBtn.disabled = false;
-    });
-    card.appendChild(btn);
-    ideasList.appendChild(card);
+    };
+    row.addEventListener("click", select); // кликается вся строка
+    ideasList.appendChild(row);
   });
 }
 
@@ -263,7 +264,7 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 
 ЗВУКИ (словарь):
 БАМ, БУМ, ШМЯХ (удар, падение) | ШУХ, ТРЕСЬ (скольжение, рывок) | ХРУСЬ (хруст, треск) | ПШШ (лопание, шипение, поток воздуха) | ВЖЖ, ФШШ (гудение, поток воздуха) | ДЗЫНЬ (звон, металл, стекло) | КАП, ХЛЮП (капли, лужа) | ТУК-ТУК (шаги, стук) | ВЖУХ (внезапное появление или исчезновение).
-Правила: максимум ОДИН звук на всю страницу; звук должен физически соответствовать событию кадра; в тихих моментах — "—"; никаких других звуков.
+Правила: максимум ОДИН звук на всю страницу; звук должен физически соответствовать событию кадра; в тихих моментах — "—"; никаких других звуков; пиши звук ТОЛЬКО кириллицей, как в словаре (БАМ, а не BAM).
 
 Верни СТРОГО JSON без markdown:
 {
@@ -385,6 +386,7 @@ async function refreshFrame(index, customAction) {
 approveStoryboardBtn.addEventListener("click", () => {
   approveStoryboardBtn.style.display = "none";
   generateComicBtn.style.display = "block";
+  document.getElementById("modelSelect").style.display = "block";
 });
 
 // ---------- Генерация комикса ----------
@@ -431,7 +433,7 @@ function buildImagePrompt() {
   const sounds = currentStoryboard.map((f, i) => ({ panel: i + 1, sound: f.sound })).filter(s => s.sound && s.sound !== "—");
   const soundText = sounds.length === 0
     ? "No sound captions on this page."
-    : `Draw the onomatopoeia "${sounds[0].sound}" in panel ${sounds[0].panel}, in bold comic lettering. Placement, color and style of the lettering are entirely up to you — make it beautiful and consistent with the page. It must be readable and must not overlap the cat's face.`;
+    : `Draw the onomatopoeia "${sounds[0].sound}" in panel ${sounds[0].panel}, in bold comic lettering. The word must be spelled EXACTLY as given, in Russian Cyrillic letters (this is a Russian comic sound word, not an English word). Placement, color and style of the lettering are entirely up to you — make it beautiful and consistent with the page. It must be readable and must not overlap the cat's face.`;
 
   return `Comic book page, 4 panels, asymmetric editorial layout on a PURE WHITE page background with thin white gutters. 3D Pixar animation style. Vertical 3:4 aspect ratio.
 
@@ -511,8 +513,6 @@ generateComicBtn.addEventListener("click", async () => {
 });
 
 // ---------- Шаг «История» ----------
-let storyStepTitle;
-
 (function injectHistoryUI() {
   historyBtn = document.createElement("button");
   historyBtn.textContent = "Написать историю";
