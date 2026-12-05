@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.0
+// CATON Blog Wizard — app.js v3.1
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "v3.0";
+const WIZARD_VERSION = "v3.1";
 const CONFIG = {
   WORKER_URL: "https://d5db3r95sijvc4tetpci.kocrdvxt.apigw.yandexcloud.net",
   MODEL: "deepseek/deepseek-v4.1-flash",
@@ -13,38 +13,48 @@ const CONFIG = {
   ]
 };
 
-// ---------- Элементы ----------
+// ---------- Элементы (id из index.html) ----------
+const step1 = document.getElementById("step-1");
+const step2 = document.getElementById("step-2");
+const step3 = document.getElementById("step-3");
 const rubricSelect = document.getElementById("rubric");
+const hintText = document.getElementById("hint-text");
 const productInput = document.getElementById("product");
 const articleInput = document.getElementById("article");
 const linkInput = document.getElementById("link");
 const adlinkInput = document.getElementById("adlink");
 const productImage = document.getElementById("productImage");
-const productPreview = document.getElementById("productPreview");
 const nextBtn = document.getElementById("nextBtn");
-const step1 = document.getElementById("step1");
-const step2 = document.getElementById("step2");
-const step3 = document.getElementById("step3");
-const ideaLabel = document.getElementById("ideaLabel");
-const ideaInput = document.getElementById("idea");
-const ideaStatus = document.getElementById("ideaStatus");
-const ideaError = document.getElementById("ideaError");
-const refreshIdeaBtn = document.getElementById("refreshIdeaBtn");
-const ideasList = document.getElementById("ideasList");
-const backToFormBtn = document.getElementById("backToFormBtn");
+
+const displayProduct = document.getElementById("displayProduct");
+const displayRubric = document.getElementById("displayRubric");
+const genBtn = document.getElementById("genBtn");
+const refreshBtn = document.getElementById("refreshBtn");
+const statusEl = document.getElementById("status");
+const errorEl = document.getElementById("error");
+const ideasList = document.getElementById("ideas");
+const customIdea = document.getElementById("customIdea");
 const toStoryboardBtn = document.getElementById("toStoryboardBtn");
+const backBtn = document.getElementById("backBtn");
+
+const displayIdea = document.getElementById("displayIdea");
+const genStoryboardBtn = document.getElementById("genStoryboardBtn");
+const storyboardStatus = document.getElementById("storyboard-status");
+const storyboardError = document.getElementById("storyboard-error");
 const storyboardEl = document.getElementById("storyboard");
-const comicBtn = document.getElementById("comicBtn");
-const comicStatus = document.getElementById("comicStatus");
-const comicError = document.getElementById("comicError");
+const approveStoryboardBtn = document.getElementById("approveStoryboardBtn");
+const generateComicBtn = document.getElementById("generateComicBtn");
 const comicResult = document.getElementById("comicResult");
 const backToIdeasBtn = document.getElementById("backToIdeasBtn");
 
+let products = {};
+let prompts = {};
 let currentData = { rubric: "", product: "", article: "", link: "", adlink: "", productImageBase64: "" };
 let ideas = [];
 let currentIdea = "";
 let currentStoryboard = [];
 let lastComicImage = null;
+let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn;
 
 // ---------- Запросы через прокси ----------
 async function zvenoFetch(endpoint, body) {
@@ -68,17 +78,19 @@ async function loadData() {
   ]);
   products = p;
   prompts = pr;
-  Object.keys(pr).forEach(r => {
-    const opt = document.createElement("option");
-    opt.value = r; opt.textContent = r;
-    rubricSelect.appendChild(opt);
-  });
+  updateHint();
 }
 
-let products = {};
-let prompts = {};
+function updateHint() {
+  if (!products || !Object.keys(products).length) return;
+  const month = String(new Date().getMonth() + 1);
+  const byMonth = products[month] || products[Object.keys(products)[0]];
+  const rubric = rubricSelect.value;
+  hintText.textContent = byMonth && byMonth[rubric] ? byMonth[rubric] : "Подсказки для этой рубрики нет — ищи по смыслу рубрики.";
+}
+rubricSelect.addEventListener("change", updateHint);
 
-// ---------- Шаг 1: версия и подсказки ----------
+// ---------- Шаг 1: версия, подсказки, превью ----------
 (function injectStep1Extras() {
   const versionTag = document.createElement("div");
   versionTag.style.cssText = "text-align:center;color:#999;font-size:12px;margin-bottom:12px;letter-spacing:0.5px;";
@@ -87,32 +99,35 @@ let prompts = {};
 
   const optNote = document.createElement("p");
   optNote.style.cssText = "font-size:12px;color:#888;margin-top:10px;";
-  optNote.textContent = "Поля «Артикул», «Ссылка Ozon» и «Рекламная строка» можно пропустить. Фото товара — обязательно.";
-  step1.appendChild(optNote);
+  optNote.textContent = "Поля «Артикул», «Ссылка на товар» и «Рекламная строка» можно пропустить. Фото товара — обязательно.";
+  nextBtn.parentNode.insertBefore(optNote, nextBtn);
+
+  const preview = document.createElement("img");
+  preview.id = "productPreview";
+  preview.style.cssText = "display:none;max-width:200px;max-height:200px;border-radius:12px;margin-top:8px;";
+  productImage.parentNode.insertBefore(preview, productImage.nextSibling);
 })();
 
 function checkForm() {
-  // Обязательно: название товара + фото. Остальное — опционально.
   const ok = productInput.value.trim().length > 0 && currentData.productImageBase64;
   nextBtn.disabled = !ok;
 }
 
 productInput.addEventListener("input", checkForm);
-productImage.addEventListener("change", checkForm);
-checkForm();
-
 productImage.addEventListener("change", e => {
   const f = e.target.files[0];
   if (!f) return;
   const r = new FileReader();
   r.onload = ev => {
     currentData.productImageBase64 = ev.target.result;
-    productPreview.src = ev.target.result;
-    productPreview.style.display = "block";
+    const preview = document.getElementById("productPreview");
+    preview.src = ev.target.result;
+    preview.style.display = "block";
     checkForm();
   };
   r.readAsDataURL(f);
 });
+checkForm();
 
 // ---------- Шаг 2: идеи ----------
 nextBtn.addEventListener("click", () => {
@@ -121,12 +136,14 @@ nextBtn.addEventListener("click", () => {
   currentData.article = articleInput.value.trim();
   currentData.link = linkInput.value.trim();
   currentData.adlink = adlinkInput.value.trim();
+  displayProduct.textContent = currentData.product;
+  displayRubric.textContent = currentData.rubric;
   step1.style.display = "none";
   step2.style.display = "block";
   refreshIdeas();
 });
 
-backToFormBtn.addEventListener("click", () => {
+backBtn.addEventListener("click", () => {
   step2.style.display = "none";
   step1.style.display = "block";
 });
@@ -147,17 +164,18 @@ function buildIdeaPrompt() {
 3. Не используй слово «быт» и однокоренные.
 4. Юмор — это ЭМОЦИОНАЛЬНАЯ ЛОГИКА КОТА: CATON реагирует как кот. Ему плевать на человеческие ценности. Подарок? Мелочь. Коробка? Вот это событие. Смешно не «что случилось», а «как на это реагирует кот» и что он при этом ценит.
 
-Верни 3 идеи. Каждая: заголовок-тема одной строкой + краткое описание (2–3 предложения).
+Верни 5 идей. Каждая: заголовок-тема одной строкой + краткое описание (2–3 предложения).
 Формат:
 1. [Тема] — [описание]
 2. ...
-3. ...`;
+5. ...`;
 }
 
 async function refreshIdeas() {
-  ideaStatus.textContent = "Придумываю идеи…";
-  ideaError.textContent = "";
+  statusEl.textContent = "Придумываю идеи…";
+  errorEl.textContent = "";
   ideasList.innerHTML = "";
+  refreshBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
@@ -167,12 +185,14 @@ async function refreshIdeas() {
     ideas = parseIdeas(text);
     renderIdeas();
   } catch (e) {
-    ideaError.textContent = "Ошибка: " + e.message;
+    errorEl.textContent = "Ошибка: " + e.message;
   } finally {
-    ideaStatus.textContent = "";
+    statusEl.textContent = "";
+    refreshBtn.disabled = false;
   }
 }
-refreshIdeaBtn.addEventListener("click", refreshIdeas);
+genBtn.addEventListener("click", refreshIdeas);
+refreshBtn.addEventListener("click", refreshIdeas);
 
 function parseIdeas(text) {
   const lines = text.split("\n").filter(l => /^\s*\d+[.)]/.test(l));
@@ -181,7 +201,7 @@ function parseIdeas(text) {
 }
 
 function renderIdeas() {
-  ideas.forEach((idea, i) => {
+  ideas.forEach(idea => {
     const card = document.createElement("div");
     card.className = "idea-card";
     const t = document.createElement("p");
@@ -191,7 +211,7 @@ function renderIdeas() {
     btn.textContent = "Выбрать";
     btn.addEventListener("click", () => {
       currentIdea = idea;
-      card.style.borderColor = "#4caf50";
+      customIdea.value = "";
       document.querySelectorAll(".idea-card").forEach(c => c.style.borderColor = "");
       card.style.borderColor = "#4caf50";
       toStoryboardBtn.disabled = false;
@@ -202,9 +222,12 @@ function renderIdeas() {
 }
 
 toStoryboardBtn.addEventListener("click", () => {
+  const custom = customIdea.value.trim();
+  if (custom) currentIdea = custom;
+  if (!currentIdea) return;
+  displayIdea.textContent = currentIdea;
   step2.style.display = "none";
   step3.style.display = "block";
-  refreshStoryboard();
 });
 
 // ---------- Шаг 3: раскадровка ----------
@@ -233,7 +256,7 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 
 ПРАВИЛА ВЁРСТКИ:
 - Никакой равномерной сетки 2x2. Панели разного размера, их части могут выходить за границы, могут быть вложенные или перекрывающиеся зоны, пустые пространства, асимметрия.
-- Один кадр — DOMИНАНТНЫЙ (занимает заметную площадь страницы). Это кадр-кульминация.
+- Один кадр — ДОМИНАНТНЫЙ (занимает заметную площадь страницы). Это кадр-кульминация.
 - ФИНАЛ: 4-й кадр — отдельная ПОЛНОЦЕННАЯ панель (минимум четверть страницы), не вставка в углу. Панели не вкладываются друг в друга так, чтобы финал оказался «маркой на конверте».
 
 ЭМОЦИИ КОТА:
@@ -256,10 +279,12 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
 
+genStoryboardBtn.addEventListener("click", refreshStoryboard);
+
 async function refreshStoryboard() {
-  comicError.textContent = "";
+  storyboardError.textContent = "";
   storyboardEl.innerHTML = "";
-  const r = currentData.rubric;
+  storyboardStatus.textContent = "Составляю раскадровку…";
   try {
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
@@ -276,8 +301,11 @@ async function refreshStoryboard() {
       sound: sb[`frame${i}`]?.sound || "—"
     }));
     renderStoryboard();
+    approveStoryboardBtn.style.display = "block";
   } catch (e) {
-    comicError.textContent = "Ошибка: " + e.message;
+    storyboardError.textContent = "Ошибка: " + e.message;
+  } finally {
+    storyboardStatus.textContent = "";
   }
 }
 
@@ -319,10 +347,9 @@ function renderStoryboard() {
 }
 
 async function refreshFrame(index, customAction) {
-  comicError.textContent = "";
-  comicStatus.textContent = "Обновляю кадр…";
+  storyboardError.textContent = "";
+  storyboardStatus.textContent = "Обновляю кадр…";
   try {
-    const action = customAction && customAction.trim() ? customAction.trim() : currentStoryboard[index].action;
     if (customAction && customAction.trim()) currentStoryboard[index].action = customAction.trim();
     const r = currentData.rubric;
     const rubricPrompt = prompts[r] || "";
@@ -351,27 +378,38 @@ async function refreshFrame(index, customAction) {
     };
     renderStoryboard();
   } catch (e) {
-    comicError.textContent = "Ошибка: " + e.message;
+    storyboardError.textContent = "Ошибка: " + e.message;
   } finally {
-    comicStatus.textContent = "";
+    storyboardStatus.textContent = "";
   }
 }
 
+approveStoryboardBtn.addEventListener("click", () => {
+  approveStoryboardBtn.style.display = "none";
+  generateComicBtn.style.display = "block";
+});
+
 // ---------- Генерация комикса ----------
-const modelSelectId = "modelSelect";
 (function ensureModelSelect() {
-  let sel = document.getElementById(modelSelectId);
+  let sel = document.getElementById("modelSelect");
   if (!sel) {
     sel = document.createElement("select");
-    sel.id = modelSelectId;
-    sel.style.cssText = "width:100%;padding:10px;margin-bottom:8px;";
-    comicBtn.parentNode.insertBefore(sel, comicBtn);
+    sel.id = "modelSelect";
+    sel.style.cssText = "width:100%;padding:10px;margin-bottom:8px;display:none;";
+    generateComicBtn.parentNode.insertBefore(sel, generateComicBtn);
     CONFIG.COMIC_MODELS.forEach(m => {
       const o = document.createElement("option");
       o.value = m.id; o.textContent = m.label;
       sel.appendChild(o);
     });
   }
+  // статус и ошибки генерации комикса
+  comicStatus = document.createElement("div");
+  comicStatus.style.cssText = "color:#777;font-size:14px;margin-top:12px;display:none;";
+  generateComicBtn.parentNode.insertBefore(comicStatus, generateComicBtn.nextSibling);
+  comicError = document.createElement("div");
+  comicError.style.cssText = "color:#c00;font-size:14px;margin-top:10px;";
+  generateComicBtn.parentNode.insertBefore(comicError, comicStatus.nextSibling);
 })();
 
 function buildFramesText() {
@@ -383,6 +421,10 @@ function buildFramesText() {
     if (f.sound && f.sound !== "—") parts.push(`sound: ${f.sound}`);
     return "- " + parts.join(", ");
   }).join("\n");
+}
+
+function getCatReference() {
+  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, уши торчком, очки с тонкой оправой, синее худи. 3D Pixar render, мягкое студийное освещение, характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. Всегда серьёзное лицо с лёгкой иронией.`;
 }
 
 function buildImagePrompt() {
@@ -404,7 +446,7 @@ STORY DETAILS:
 - Idea: ${currentIdea}
 - Panels:
 ${buildFramesText()}
-- Dominant panel: panel ${currentStoryboard.indexOf(currentStoryboard[0]) !== -1 ? getDominant() : 3}
+- Dominant panel: the climax panel (usually panel 3), visually largest.
 
 LAYOUT RULES:
 - STRICTLY follow the panel layout: varying panel sizes, asymmetric composition. NO uniform 2x2 grid. NO thick black borders — use thin white gutters between panels and a thin outer frame.
@@ -432,22 +474,13 @@ STRICT NEGATIVE:
 - The cat must be clearly recognizable in every panel: same face, glasses, hoodie, confident dignity.`;
 }
 
-function getDominant() {
-  // dominant_frame больше не хранится отдельно — роль выполняет кадр-кульминация (3-й)
-  return 3;
-}
-
-function getCatReference() {
-  // Краткий референс-блок (полная версия — в библии персонажа)
-  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, уши торчком, очки с тонкой оправой, синее худи. 3D Pixar render, мягкое студийное освещение, характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. Всегда серьёзное лицо с лёгкой иронией.`;
-}
-
-comicBtn.addEventListener("click", async () => {
+generateComicBtn.addEventListener("click", async () => {
   comicStatus.textContent = "Рисую комикс…";
+  comicStatus.style.display = "block";
   comicError.textContent = "";
   comicResult.innerHTML = "";
-  comicBtn.disabled = true;
-  const model = document.getElementById(modelSelectId).value;
+  generateComicBtn.disabled = true;
+  const model = document.getElementById("modelSelect").value;
   const body = {
     model,
     prompt: buildImagePrompt(),
@@ -473,13 +506,14 @@ comicBtn.addEventListener("click", async () => {
   } catch (e) {
     comicError.textContent = "Ошибка: " + e.message;
   } finally {
-    comicBtn.disabled = false;
+    generateComicBtn.disabled = false;
     comicStatus.textContent = "";
+    comicStatus.style.display = "none";
   }
 });
 
 // ---------- Шаг «История» ----------
-let historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn;
+let storyStepTitle;
 
 (function injectHistoryUI() {
   historyBtn = document.createElement("button");
@@ -489,11 +523,11 @@ let historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn;
   comicResult.parentNode.insertBefore(historyBtn, comicResult.nextSibling);
 
   historyStatus = document.createElement("div");
-  historyStatus.style.cssText = "color:#666;font-size:13px;margin-top:8px;";
+  historyStatus.style.cssText = "color:#777;font-size:14px;margin-top:8px;display:none;";
   comicResult.parentNode.insertBefore(historyStatus, historyBtn.nextSibling);
 
   historyError = document.createElement("div");
-  historyError.style.cssText = "color:#d32f2f;font-size:13px;margin-top:6px;";
+  historyError.style.cssText = "color:#c00;font-size:14px;margin-top:6px;";
   comicResult.parentNode.insertBefore(historyError, historyStatus.nextSibling);
 
   historyResult = document.createElement("div");
@@ -506,8 +540,6 @@ let historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn;
   historyRefreshBtn.addEventListener("click", () => generateHistory(true));
   comicResult.parentNode.insertBefore(historyRefreshBtn, historyResult.nextSibling);
 })();
-
-
 
 function buildStoryPrompt() {
   const r = currentData.rubric;
@@ -564,6 +596,7 @@ async function generateHistory() {
   historyRefreshBtn.disabled = true;
   historyError.textContent = "";
   historyStatus.textContent = "Изучаю страницу и пишу историю…";
+  historyStatus.style.display = "block";
   try {
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
@@ -586,11 +619,12 @@ async function generateHistory() {
     historyBtn.disabled = false;
     historyBtn.style.display = "block";
     historyStatus.textContent = "";
+    historyStatus.style.display = "none";
     historyRefreshBtn.disabled = false;
   }
 }
 
 // ---------- Старт ----------
 loadData().catch(e => {
-  ideaError.textContent = "Не удалось загрузить данные: " + e.message;
+  errorEl.textContent = "Не удалось загрузить данные: " + e.message;
 });
