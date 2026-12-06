@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.13
+// CATON Blog Wizard — app.js v3.14
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.13";
+const WIZARD_VERSION = "3.14";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -53,7 +53,8 @@ let currentStoryboard = [];
 let currentLayout = "", currentDominant = 3;
 let lastComicImage = null;
 let lastStoryFooter = "";
-let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn;
+let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyGptBtn, storyboardGptBtn;
+let currentScene = { timeOfDay: "", seasonDetails: "" };
 let ideaReqSeq = 0, storyboardReqSeq = 0, frameReqSeq = 0;
 
 // ---------- Запросы через прокси ----------
@@ -90,8 +91,9 @@ function updateHint() {
 }
 rubricSelect.addEventListener("change", updateHint);
 
-// ---------- Модели по умолчанию (v3.13): идеи и история — flash, раскадровка и обновление кадра — GPT-5 ----------
-const STORYBOARD_MODEL = "openai/gpt-5";
+// ---------- Модели (v3.14): по умолчанию ВСЁ — flash; GPT-5 только по красным кнопкам ----------
+const STORYBOARD_MODEL = "openai/gpt-5"; // «тяжёлая артиллерия» — вызывается только красными кнопками
+const SEASON_EN = { "зима": "winter", "весна": "spring", "лето": "summer", "осень": "autumn" };
 
 // ---------- Библиотека мест (референсы) ----------
 const PLACES_BASE = "https://sketlaver.github.io/caton-blog-wizard/places/";
@@ -354,6 +356,8 @@ backToIdeasBtn.addEventListener("click", () => {
 function buildStoryboardPrompt() {
   const r = currentData.rubric;
   const rubricPrompt = prompts[r] || "";
+  const season = seasonOf(new Date().getMonth() + 1);
+  const monthName = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"][new Date().getMonth()];
   return `Ты — раскадровщик комикса CATON (4 кадра, вертикаль 3:4, один пост — одна картинка).
 Рубрика: ${r}
 Промт рубрики: ${rubricPrompt}
@@ -362,6 +366,12 @@ function buildStoryboardPrompt() {
 ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` : ""}
 
 Ты придумываешь ЗАМЫСЕЛ страницы. Своими решениями: композиция, ракурсы, места действия, вёрстка панелей.
+
+КОНТЕКСТ СЦЕНЫ (табличка — заполни и держи на всю страницу):
+- Сейчас ${monthName} (${season}). Учитывай контекст месяца по смыслу: декабрь и январь — новогоднее время (ёлки, подарки, украшения уместны), июнь — лето и так далее.
+- Время суток подбери ПОД СЮЖЕТ один раз для всей страницы. Если в истории праздник, ёлка, гирлянда или подарки — действие вечером или ночью, огни горят, свет тёплый и красивый. Дневной свет в таком сюжете — ошибка.
+- Сезон — фон во ВСЕХ кадрах, без акцентов: за окном зимой снег, летом зелень. Не подчёркивай дату, месяц или «скоро праздник» нигде.
+- Контекст один для всей страницы: в каждом кадре то же время суток и тот же сезон. Менять только если сюжет прямо требует (вечер — утро после), допустимо, но не обязательно.
 
 ДРАМАТУРГИЯ (самая важная часть, обязательна):
 - 4 кадра = 4 РАЗНЫХ состояния сцены. Ни один кадр не повторяет позу, место или ситуацию предыдущего — каждое состояние продвигает историю.
@@ -372,12 +382,14 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - Товар встроен в события, а не показан как витрина.
 - Не используй слово «быт» и однокоренные.
 
-РАКУРСЫ (смелость разрешена):
-- Если необычный ракурс делает сцену смешнее — используй его: POV изнутри предмета (взгляд изнутри коробки наружу), сквозь щель, снизу (worm's-eye), от пола, вид сверху. Эталон удачи — «POV изнутри коробки» из прошлых генераций.
+РАКУРСЫ (смелость разрешена, но дозирована):
+- Максимум ОДИН смелый ракурс на всю страницу: POV изнутри предмета (взгляд изнутри коробки наружу), сквозь щель, снизу (worm's-eye), от пола, вид сверху. Эталон удачи — «POV изнутри коробки». POV — приём, а не привычка: не в каждом кадре и не в каждом посте.
+- В остальных кадрах — обычные ракурсы (общий, средний, крупный план).
 - В поле "camera" пиши ракурс как прямую команду художнику: «POV изнутри коробки наружу», «снизу от пола», «впритык сквозь щель», а не «красивый ракурс».
 
-СМЕШНАЯ ПОЗА (обязательно):
-- Ровно в ОДНОМ кадре страницы кот должен получить физически комичную позу: спрятался под диваном так, что торчит только хвост; распластался рядом с товаром; неловко застыл с коробкой на спине; притворился предметом. Продумай эту позу специально — это обязательная часть замысла.
+СМЕШНАЯ ПОЗА (обязательно — главный комедийный акцент страницы):
+- Ровно в ОДНОМ кадре страницы кот должен получить физически комичную позу: спрятался под диваном так, что виден только зад и хвост; распластался рядом с товаром; неловко застыл с коробкой на спине; притворился предметом. Продумай эту позу специально — делай её конкретной и смешной, это обязательная часть замысла.
+- Морда в кадре НЕ обязательна: частично видимый кот (только хвост из-под дивана, только лапы) — полноценное решение комичной позы и один из самых смешных ходов. Не бойся кадра без лица кота.
 - В остальных кадрах позы обычные, но живые. Суетливая паника и клоунада по-прежнему запрещены.
 
 МЕСТО ДЕЙСТВИЯ (библиотека):
@@ -402,6 +414,7 @@ ${getEmotionGuideRu()}
 
 Верни СТРОГО JSON без markdown:
 {
+  "scene": {"time_of_day": "morning|day|evening|night", "season_details": "что видно за окнами и в декоре, по-английски, без дат"},
   "layout": "краткое описание вёрстки страницы",
   "dominant_frame": 1-4,
   "frame1": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"},
@@ -412,17 +425,25 @@ ${getEmotionGuideRu()}
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
 
-genStoryboardBtn.addEventListener("click", refreshStoryboard);
+genStoryboardBtn.addEventListener("click", () => refreshStoryboard(false));
 
-async function refreshStoryboard() {
+(function injectStoryboardGptBtn() {
+  storyboardGptBtn = document.createElement("button");
+  storyboardGptBtn.textContent = "Пересобрать на GPT-5";
+  storyboardGptBtn.style.cssText = "display:block;width:100%;margin-top:8px;padding:12px;background:#c62828;color:#fff;border:none;";
+  storyboardGptBtn.addEventListener("click", () => refreshStoryboard(true));
+  genStoryboardBtn.parentNode.insertBefore(storyboardGptBtn, genStoryboardBtn.nextSibling);
+})();
+
+async function refreshStoryboard(forceGpt) {
   const seq = ++storyboardReqSeq;
   storyboardError.textContent = "";
   storyboardEl.innerHTML = "";
-  storyboardStatus.textContent = "Составляю раскадровку…";
+  storyboardStatus.textContent = forceGpt ? "Пересобираю на GPT-5…" : "Составляю раскадровку…";
   genStoryboardBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
-      model: STORYBOARD_MODEL,
+      model: forceGpt ? STORYBOARD_MODEL : CONFIG.MODEL,
       messages: [{ role: "user", content: buildStoryboardPrompt() }]
     });
     let raw = data.choices?.[0]?.message?.content || "";
@@ -431,6 +452,8 @@ async function refreshStoryboard() {
     if (seq !== storyboardReqSeq) return;
     currentLayout = sb.layout || "";
     currentDominant = Number(sb.dominant_frame) || 3;
+    currentScene.timeOfDay = sb.scene?.time_of_day || "";
+    currentScene.seasonDetails = sb.scene?.season_details || "";
     currentStoryboard = [1, 2, 3, 4].map(i => ({
       action: sb[`frame${i}`]?.action || "",
       camera: sb[`frame${i}`]?.camera || "",
@@ -477,7 +500,7 @@ function renderStoryboard() {
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:8px;margin-top:8px;";
     const btn = document.createElement("button");
-    btn.textContent = "Обновить кадр";
+    btn.textContent = `Обновить кадр ${i + 1}`;
     btn.addEventListener("click", () => refreshFrame(i, input.value));
     row.appendChild(btn);
     editor.appendChild(input);
@@ -504,10 +527,10 @@ async function refreshFrame(index, customAction) {
 Идея: ${currentIdea}
 Текущая раскадровка: ${JSON.stringify(currentStoryboard)}
 
-Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры.
+Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры. Время суток и сезон сцены сохраняй (${currentScene.timeOfDay || "день"}).
 Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"}`;
     const data = await zvenoFetch("text", {
-      model: STORYBOARD_MODEL,
+      model: CONFIG.MODEL,
       messages: [{ role: "user", content: prompt }]
     });
     let raw = (data.choices?.[0]?.message?.content || "").replace(/```json|```/g, "").trim();
@@ -617,6 +640,11 @@ PLACE & WORLD:
 - Universe setting: a quiet AMERICAN SUBURB — single-family houses with front porches and chimneys, mailboxes by the sidewalk, green lawns, paved walkways, neighboring houses in sight. NO rural village, NO log cabins, NO barns. Interiors: cozy lived-in rooms of the same house (living room with a brick fireplace, kitchen, bedroom, bathroom, hallway, attic, basement) and a small suburban park.
 - ${placeRefText}
 - PLACE REFERENCE = DECOR, NOT A BACKGROUND: a place reference shows WHAT EXISTS in that location (room layout, furniture, porch, objects) — not the camera angle and not the rendering style. Render everything in the same 3D Pixar style as the cat, and shoot each panel at the camera angle from the storyboard hints. When several place references are attached, use the right one for the right panel.
+- Place references were shot in neutral daylight: repaint the season and time of day on top of them — do not copy the reference's lighting.
+- Scene time of day: ${currentScene.timeOfDay || "daytime"}. Apply it to EVERY panel — one scene, one lighting.
+- Current season: ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}. Season is BACKGROUND ONLY: show it through windows, outdoors and decor; never state or emphasize the date, the month or an approaching holiday anywhere in the image.
+- Storyboard season details: ${currentScene.seasonDetails || "choose fitting details yourself"}.
+- If the story involves a festive tree, garland or gifts: the scene happens in the evening or at night with the garland lights ON — warm, beautiful lighting. Daylight in such a scene is a mistake.
 
 STORY DETAILS:
 - Product shown: ${currentData.product}
@@ -630,7 +658,7 @@ LAYOUT RULES:
 - STRICTLY follow the panel layout: varying panel sizes, asymmetric composition. NO uniform 2x2 grid. NO thick black borders — use thin white gutters between panels and a thin outer frame.
 - The dominant panel is the visually largest and most detailed.
 - Change camera angles and locations between panels; backgrounds must differ.
-- The neon sign "CATON" may appear in the background of 1-2 panels (not all).
+- The neon sign "CATON" MUST be clearly visible in AT LEAST TWO panels (style, color and placement may vary between panels).
 - Between panels: continuous place, lighting and physics — it is one scene evolving.
 
 CHARACTER & CONSEQUENCE RULES:
@@ -650,8 +678,10 @@ RUBBER WORLD (CARTOON PHYSICS FOR OBJECTS ONLY):
 - Objects have rubbery cartoon physics: boxes, packages, furniture and products can squish, stretch, bend, bulge or squeeze through narrow gaps without breaking. This exaggeration is the main source of comic escalation.
 - The cat himself stays SOLID and anatomically normal: no squishing, stretching or rubber deformation of the cat, even when everything around deforms.
 
-COMIC POSE:
-- At least ONE panel on the page must show the cat in a physically comic pose (hiding under furniture with only the tail visible, pressed flat to the floor, awkwardly stuck with the box on his back) while his face keeps the arc emotion. The cat stays SOLID — no rubber deformation of the cat.
+COMIC POSE (KEY COMEDY ACCENT — MANDATORY):
+- At least ONE panel on the page must show the cat in a physically comic pose (hiding under furniture with only the rear and tail visible, pressed flat to the floor, awkwardly stuck with the box on his back) while his face keeps the arc emotion.
+- The comic pose does NOT have to include the cat's face: a partially visible cat (only the rear and tail sticking out from under the sofa, only paws) is a perfectly valid and highly welcome comic pose.
+- The cat stays SOLID — no rubber deformation of the cat.
 
 COMIC EFFECTS (ALLOWED AND ENCOURAGED):
 - Classic comic visual effects are welcome: speed lines, small impact stars, sparkles, glow, steam, sweat drops, motion trails.
@@ -729,8 +759,14 @@ generateComicBtn.addEventListener("click", async () => {
   historyRefreshBtn = document.createElement("button");
   historyRefreshBtn.textContent = "Обновить историю";
   historyRefreshBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;";
-  historyRefreshBtn.addEventListener("click", () => generateHistory(true));
+  historyRefreshBtn.addEventListener("click", () => generateHistory(false));
   comicResult.parentNode.insertBefore(historyRefreshBtn, historyResult.nextSibling);
+
+  historyGptBtn = document.createElement("button");
+  historyGptBtn.textContent = "Переписать на GPT-5";
+  historyGptBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;background:#c62828;color:#fff;border:none;";
+  historyGptBtn.addEventListener("click", () => generateHistory(true));
+  comicResult.parentNode.insertBefore(historyGptBtn, historyRefreshBtn.nextSibling);
 
   historyCopyBtn = document.createElement("button");
   historyCopyBtn.textContent = "Копировать историю";
@@ -772,7 +808,7 @@ function buildStoryPrompt() {
   return `Ты — голос CATON, летописец его дневника. На входе: готовая страница комикса (приложена как картинка) и раскадровка (замысел сцены).
 
 РАСКРАДРОВКА (замысел):
-${storyboardText}
+${currentScene.timeOfDay ? `Сцена: ${currentScene.timeOfDay}${currentScene.seasonDetails ? `, ${currentScene.seasonDetails}` : ""}\n` : ""}${storyboardText}
 
 Рубрика: ${r}
 Промт рубрики: ${rubricPrompt}
@@ -794,8 +830,7 @@ ${storyboardText}
 7. Словарные слова (ситуация, обстоятельства, регламент, избыточно, чрезмерно, мощность, характер, последствия) — точечная приправа: максимум 2 на пост, не подряд.
 
 ФИРМЕННЫЙ ОБОРОТ — максимум ОДИН на пост (по желанию):
-Формат: короткая сухая ироничная фраза в момент, когда всё пошло наперекосяк. Примеры формата: «Всё выглядело прилично. Это была ошибка» / «Я не паниковал. Времени не было».
-Эти примеры ДОСЛОВНО НЕЛЬЗЯ — придумай СВОЙ оборот в том же духе. Не строй пост вокруг оборота и не повторяй один и тот же оборот из поста в пост.
+Формат: короткая сухая ироничная фраза из двух частей через точку, сказанная в момент, когда всё пошло наперекосяк: первая часть — констатация, вторая — короткое следствие. Придумай СВОЙ оборот: уникальный для этого поста, не встречавшийся в прошлых записях. Не строй пост вокруг оборота.
 
 ЗАПРЕЩЕНО: «жесть», «капец», «лол», «офигел» и любой чат-сленг; суетливая паника; клоунада; слова «быт» и однокоренные; звуковые эффекты картинки в тексте («Звук ВЖУХ» писать нельзя — звук живёт на картинке); слова «панель», «кадр» и нумерация кадров.
 
@@ -821,7 +856,7 @@ ${storyboardText}
 Выдай только текст поста, без пояснений и без кавычек.`;
 }
 
-async function generateHistory() {
+async function generateHistory(forceGpt) {
   if (!lastComicImage) {
     historyError.textContent = "Сначала сгенерируйте страницу комикса.";
     return;
@@ -830,11 +865,11 @@ async function generateHistory() {
   historyBtn.style.display = "none";
   historyRefreshBtn.disabled = true;
   historyError.textContent = "";
-  historyStatus.textContent = "Изучаю страницу и пишу историю…";
+  historyStatus.textContent = forceGpt ? "Переписываю на GPT-5…" : "Изучаю страницу и пишу историю…";
   historyStatus.style.display = "block";
   try {
     const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
+      model: forceGpt ? STORYBOARD_MODEL : CONFIG.MODEL,
       messages: [{
         role: "user",
         content: [
@@ -848,6 +883,7 @@ async function generateHistory() {
     historyResult.textContent = text + lastStoryFooter;
     historyResult.style.display = "block";
     historyRefreshBtn.style.display = "block";
+    historyGptBtn.style.display = "block";
     historyCopyBtn.style.display = "block";
   } catch (e) {
     historyError.textContent = "Ошибка: " + e.message;
