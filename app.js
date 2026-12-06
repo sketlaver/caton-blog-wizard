@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.3
+// CATON Blog Wizard — app.js v3.5
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.3";
+const WIZARD_VERSION = "3.5";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -51,6 +51,7 @@ let ideas = [];
 let currentIdea = "";
 let currentStoryboard = [];
 let currentLayout = "", currentDominant = 3;
+let currentTextModel;
 let lastComicImage = null;
 let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn;
 let ideaReqSeq = 0, storyboardReqSeq = 0, frameReqSeq = 0;
@@ -88,6 +89,36 @@ function updateHint() {
   hintText.textContent = byMonth && byMonth[rubric] ? byMonth[rubric] : "Подсказки для этой рубрики нет — ищи по смыслу рубрики.";
 }
 rubricSelect.addEventListener("change", updateHint);
+
+// ---------- Модель текста (выпадающий список на шаге 1) ----------
+(function injectTextModelSelect() {
+  const models = [
+    { id: CONFIG.MODEL, label: CONFIG.MODEL + " — быстро, дёшево (по умолчанию)" },
+    { id: "openai/gpt-5", label: "openai/gpt-5 — умнее, медленнее, дороже" }
+  ];
+  const sel = document.createElement("select");
+  sel.id = "textModelSelect";
+  sel.style.cssText = "width:100%;padding:10px;margin-top:8px;";
+  models.forEach(m => {
+    const o = document.createElement("option");
+    o.value = m.id; o.textContent = m.label;
+    sel.appendChild(o);
+  });
+  let saved = null;
+  try { saved = localStorage.getItem("caton_text_model"); } catch (e) {}
+  const initial = saved && models.some(m => m.id === saved) ? saved : CONFIG.MODEL;
+  sel.value = initial;
+  currentTextModel = initial;
+  sel.addEventListener("change", () => {
+    currentTextModel = sel.value;
+    try { localStorage.setItem("caton_text_model", sel.value); } catch (e) {}
+  });
+  hintText.parentNode.insertBefore(sel, hintText.nextSibling);
+  const note = document.createElement("p");
+  note.style.cssText = "font-size:12px;color:#888;margin-top:4px;";
+  note.textContent = "Модель текста: действует на идеи, раскадровку и историю. GPT-5 думает дольше и стоит дороже.";
+  hintText.parentNode.insertBefore(note, sel.nextSibling);
+})();
 
 // ---------- Шаг 1: версия, подсказки, превью ----------
 (function injectStep1Extras() {
@@ -176,7 +207,7 @@ async function refreshIdeas() {
   genBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
+      model: currentTextModel,
       messages: [{ role: "user", content: buildIdeaPrompt() }]
     });
     const text = data.choices?.[0]?.message?.content || "";
@@ -259,7 +290,8 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 ДРАМАТУРГИЯ (самая важная часть, обязательна):
 - 4 кадра = 4 РАЗНЫХ состояния сцены. Ни один кадр не повторяет позу, место или ситуацию предыдущего — каждое состояние продвигает историю.
 - Дуга эмоций строго по кадрам: кадр 1 — уверенность или ирония; кадр 2 — раздражение, проблема нарастает; кадр 3 — КАТАСТРОФА: комичный шок, недоумение на пике, самый яркий кадр; кадр 4 — достоинство восстановлено, кот как победитель.
-- Обязателен ПОВОРОТ в кадре 3: товар или обстоятельства срабатывают ЧРЕЗМЕРНО — что-то рухнуло, взорвалось, улетело, замело, взбесилось, перегрелось. Событие, которое физически меняет сцену. Не «мелкая неприятность» и не «кот размышляет».
+- Обязателен ПОВОРОТ в кадре 3: товар или обстоятельства срабатывают ЧРЕЗМЕРНО — что-то рухнуло, взорвалось, улетело, замело, взбесилось, перегрелось. Не «мелкая неприятность» и не «кот размышляет».
+- ЗАКОН МАСШТАБА: катастрофа крупно и необратимо меняет ВСЮ сцену — комната завалена, двор превращён в поле катастрофы, предмет вырос до гротескных размеров, порядок сменился хаосом. Лёгкое столкновение или маленькая оплошность — не катастрофа, а лишь намёк на неё. После кадра 3 мир должен выглядеть так, чтобы кадр 4 с котом-победителем читался как эпилог великодушия.
 - Причина катастрофы — товар или физика мира, а не глупость кота. Кот не клоун.
 - Товар встроен в события, а не показан как витрина.
 - Не используй слово «быт» и однокоренные.
@@ -272,6 +304,8 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 ЭМОЦИИ КОТА:
 - Выражение морды уникально в каждом кадре и идёт ПО ДУГЕ истории: уверенный или ироничный в начале, раздражённый или недовольный при проблеме, недоумевающий или шокированный в катастрофе, восстанавливающий достоинство в финале.
 - Шок и удивление — можно. Суетливая паника и клоунада — нет. В финальном кадре — всегда достоинство.
+${getEmotionGuideRu()}
+- В поле "mood" пиши ярлык из словаря плюс короткую физическую примету, пример: "ШОК: уши прижаты, зрачки сжаты, корпус откинулся".
 
 ЗВУКИ (словарь):
 БАМ, БУМ, ШМЯХ (удар, падение) | ШУХ, ТРЕСЬ (скольжение, рывок) | ХРУСЬ (хруст, треск) | ПШШ (лопание, шипение, поток воздуха) | ВЖЖ, ФШШ (гудение, поток воздуха) | ДЗЫНЬ (звон, металл, стекло) | КАП, ХЛЮП (капли, лужа) | ТУК-ТУК (шаги, стук) | ВЖУХ (внезапное появление или исчезновение).
@@ -299,7 +333,7 @@ async function refreshStoryboard() {
   genStoryboardBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
+      model: currentTextModel,
       messages: [{ role: "user", content: buildStoryboardPrompt() }]
     });
     let raw = data.choices?.[0]?.message?.content || "";
@@ -384,7 +418,7 @@ async function refreshFrame(index, customAction) {
 Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры.
 Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"}`;
     const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
+      model: currentTextModel,
       messages: [{ role: "user", content: prompt }]
     });
     let raw = (data.choices?.[0]?.message?.content || "").replace(/```json|```/g, "").trim();
@@ -446,8 +480,28 @@ function buildFramesText() {
   }).join("\n");
 }
 
+function getEmotionGuideRu() {
+  return `Словарь эмоций (ярлыки для поля "mood", каждый с физической приметой):
+- УВЕРЕННОСТЬ: подбородок чуть вверх, спокойный прямой взгляд, лёгкая полуулыбка.
+- ИРОНИЯ: прищур, одна бровь приподнята, сдержанная усмешка.
+- РАЗДРАЖЕНИЕ: брови сведены, уши чуть назад, косой взгляд.
+- НЕДООМУМЕНИЕ: голова чуть наклонена, брови подняты, рот приоткрыт.
+- ШОК: уши прижаты, глаза расширены, зрачки сжаты, рот приоткрыт, корпус откинулся.
+- ДОСТОИНСТВО: глаза прикрыты наполовину, подбородок вверх, лапы сложены, осанка победителя.`;
+}
+
+function getEmotionGuideEn() {
+  return `- Emotion cues (physical, use when rendering the face):
+confidence = chin slightly up, calm direct gaze, faint smirk;
+irony = narrowed eyes, one brow raised, restrained smile;
+irritation = brows knit, ears slightly back, sidelong glance;
+puzzlement = head tilted, brows raised, mouth slightly open;
+SHOCK = ears flattened, eyes wide with small pupils, mouth open, body leaning back;
+dignity = half-closed eyes, chin up, arms crossed, winner's posture.`;
+}
+
 function getCatReference() {
-  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, уши торчком, очки с тонкой оправой, синее худи. 3D Pixar render, мягкое студийное освещение, характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. Всегда серьёзное лицо с лёгкой иронией.`;
+  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, уши торчком, очки с тонкой оправой, синее худи. 3D Pixar render, мягкое студийное освещение, характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.`;
 }
 
 function buildImagePrompt() {
@@ -480,6 +534,9 @@ LAYOUT RULES:
 
 CHARACTER & CONSEQUENCE RULES:
 - The cat's facial expression is unique in every panel and MUST escalate along the arc: confident/ironic in panel 1, clearly irritated in panel 2, comic shock or puzzlement at its peak in panel 3 (the catastrophe is a big physical event, not a mild inconvenience), dignity restored in panel 4. Expressions must differ visibly from panel to panel. If the storyboard hints are milder than this arc, follow the arc.
+${getEmotionGuideEn()}
+- The reference photo defines the cat's IDENTITY (face, glasses, hoodie) — NOT the facial expression of the panels. Every panel's expression comes from the storyboard hints and the emotion arc above.
+- In the dominant panel the facial expression may be pushed toward comic exaggeration, while the cat's posture and manners stay composed and stylish.
 - The cat NEVER looks like a hysterical meme cat: no slobbering panic, no cartoonish clowning. Even shock must be stylish.
 - The product is part of the story, shown in use, not as a showcase.
 
@@ -622,6 +679,7 @@ ${storyboardText}
 
 ТРЕБОВАНИЯ К ТЕКСТУ:
 1. Это ИСТОРИЯ, а не описание картинки. Не пересказывай, что нарисовано. Опиши события, причины, последствия и эмоцию кота. Картинка — иллюстрация, а не сюжет.
+1а. Не ходи за кадрами по порядку. Хронология — только основа: переставляй события, начинай с оценки или последствия, если так смешнее. Минимум две строки — мысли и оценки кота, которых на картинке нет (что он думал, что запланировал, чем гордится). Запрещено строить текст так, чтобы каждая строка описывала очередную сцену.
 2. История первична. Товар — часть истории, не реклама. Никаких «этот товар…», «купите», «отличный».
 3. Заголовок строго: «ДНЕВНИК CATON.» и следующей строкой «Тема: <короткая ироничная тема>». Без номера записи.
 4. Объём: 6–10 коротких строк.
@@ -647,7 +705,7 @@ async function generateHistory() {
   historyStatus.style.display = "block";
   try {
     const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
+      model: currentTextModel,
       messages: [{
         role: "user",
         content: [
