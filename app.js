@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.5
+// CATON Blog Wizard — app.js v3.6
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.5";
+const WIZARD_VERSION = "3.6";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -90,11 +90,11 @@ function updateHint() {
 }
 rubricSelect.addEventListener("change", updateHint);
 
-// ---------- Модель текста (выпадающий список на шаге 1) ----------
+// ---------- Модель раскадровки (выпадающий список на шаге 1) ----------
 (function injectTextModelSelect() {
   const models = [
     { id: CONFIG.MODEL, label: CONFIG.MODEL + " — быстро, дёшево (по умолчанию)" },
-    { id: "openai/gpt-5", label: "openai/gpt-5 — умнее, медленнее, дороже" }
+    { id: "openai/gpt-5", label: "openai/gpt-5 — умнее, медленнее, дороже (только раскадровка)" }
   ];
   const sel = document.createElement("select");
   sel.id = "textModelSelect";
@@ -116,7 +116,7 @@ rubricSelect.addEventListener("change", updateHint);
   hintText.parentNode.insertBefore(sel, hintText.nextSibling);
   const note = document.createElement("p");
   note.style.cssText = "font-size:12px;color:#888;margin-top:4px;";
-  note.textContent = "Модель текста: действует на идеи, раскадровку и историю. GPT-5 думает дольше и стоит дороже.";
+  note.textContent = "Модель раскадровки: действует на раскадровку и обновление кадров. Идеи и история всегда идут на быстрой модели.";
   hintText.parentNode.insertBefore(note, sel.nextSibling);
 })();
 
@@ -207,7 +207,7 @@ async function refreshIdeas() {
   genBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
-      model: currentTextModel,
+      model: CONFIG.MODEL,
       messages: [{ role: "user", content: buildIdeaPrompt() }]
     });
     const text = data.choices?.[0]?.message?.content || "";
@@ -705,7 +705,7 @@ async function generateHistory() {
   historyStatus.style.display = "block";
   try {
     const data = await zvenoFetch("text", {
-      model: currentTextModel,
+      model: CONFIG.MODEL,
       messages: [{
         role: "user",
         content: [
