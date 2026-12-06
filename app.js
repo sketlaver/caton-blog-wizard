@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.12
+// CATON Blog Wizard — app.js v3.13
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.12";
+const WIZARD_VERSION = "3.13";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -51,7 +51,6 @@ let ideas = [];
 let currentIdea = "";
 let currentStoryboard = [];
 let currentLayout = "", currentDominant = 3;
-let currentTextModel;
 let lastComicImage = null;
 let lastStoryFooter = "";
 let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn;
@@ -91,35 +90,32 @@ function updateHint() {
 }
 rubricSelect.addEventListener("change", updateHint);
 
-// ---------- Модель раскадровки (выпадающий список на шаге 1) ----------
-(function injectTextModelSelect() {
-  const models = [
-    { id: CONFIG.MODEL, label: CONFIG.MODEL + " — быстро, дёшево (по умолчанию)" },
-    { id: "openai/gpt-5", label: "openai/gpt-5 — умнее, медленнее, дороже (только раскадровка)" }
-  ];
-  const sel = document.createElement("select");
-  sel.id = "textModelSelect";
-  sel.style.cssText = "width:100%;padding:10px;margin-top:8px;";
-  models.forEach(m => {
-    const o = document.createElement("option");
-    o.value = m.id; o.textContent = m.label;
-    sel.appendChild(o);
+// ---------- Модели по умолчанию (v3.13): идеи и история — flash, раскадровка и обновление кадра — GPT-5 ----------
+const STORYBOARD_MODEL = "openai/gpt-5";
+
+// ---------- Библиотека мест (референсы) ----------
+const PLACES_BASE = "https://sketlaver.github.io/caton-blog-wizard/places/";
+const PLACE_REFS = [
+  { name: "yard", label: "front yard and porch of the cat's house (American suburb)", keys: ["двор", "двери", "двер", "крыльцо", "порог", "дымоход", "почтов", "крыш", "газон", "тротуар", "улица", "палисадник"] },
+  { name: "living_room", label: "living room with a fireplace", keys: ["гостиная", "гостиной", "гостиную", "камин", "диван", "телевизор"] },
+  { name: "kitchen", label: "kitchen", keys: ["кухн", "холодильник", "столешниц"] },
+  { name: "bedroom", label: "bedroom", keys: ["спальн", "кровать", "кроват", "изголовье"] },
+  { name: "bathroom", label: "bathroom", keys: ["ванн", "раковин", "полотенце"] },
+  { name: "hallway", label: "front hallway (inside, by the front door)", keys: ["прихожая", "прихожей", "прихожую", "коридор", "вешалк"] },
+  { name: "attic", label: "attic", keys: ["чердак", "чердаке", "чердаком", "мансард"] },
+  { name: "basement", label: "basement", keys: ["подвал", "подвале", "погреб", "верстак"] },
+  { name: "park", label: "small suburban park with a path and a bench", keys: ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"] }
+];
+function getPlaceRefs(maxCount) {
+  const limit = maxCount || 3;
+  const picked = [];
+  const texts = currentStoryboard.map(f => `${f.place} ${f.action}`).join(" ||| ").toLowerCase();
+  PLACE_REFS.forEach(p => {
+    if (picked.length >= limit) return;
+    if (p.keys.some(k => texts.includes(k))) picked.push(p);
   });
-  let saved = null;
-  try { saved = localStorage.getItem("caton_text_model"); } catch (e) {}
-  const initial = saved && models.some(m => m.id === saved) ? saved : CONFIG.MODEL;
-  sel.value = initial;
-  currentTextModel = initial;
-  sel.addEventListener("change", () => {
-    currentTextModel = sel.value;
-    try { localStorage.setItem("caton_text_model", sel.value); } catch (e) {}
-  });
-  hintText.parentNode.insertBefore(sel, hintText.nextSibling);
-  const note = document.createElement("p");
-  note.style.cssText = "font-size:12px;color:#888;margin-top:4px;";
-  note.textContent = "Модель раскадровки: действует на раскадровку и обновление кадров. Идеи и история всегда идут на быстрой модели.";
-  hintText.parentNode.insertBefore(note, sel.nextSibling);
-})();
+  return picked;
+}
 
 // ---------- Шаг 1: версия, подсказки, превью ----------
 (function injectStep1Extras() {
@@ -380,6 +376,15 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - Если необычный ракурс делает сцену смешнее — используй его: POV изнутри предмета (взгляд изнутри коробки наружу), сквозь щель, снизу (worm's-eye), от пола, вид сверху. Эталон удачи — «POV изнутри коробки» из прошлых генераций.
 - В поле "camera" пиши ракурс как прямую команду художнику: «POV изнутри коробки наружу», «снизу от пола», «впритык сквозь щель», а не «красивый ракурс».
 
+СМЕШНАЯ ПОЗА (обязательно):
+- Ровно в ОДНОМ кадре страницы кот должен получить физически комичную позу: спрятался под диваном так, что торчит только хвост; распластался рядом с товаром; неловко застыл с коробкой на спине; притворился предметом. Продумай эту позу специально — это обязательная часть замысла.
+- В остальных кадрах позы обычные, но живые. Суетливая паника и клоунада по-прежнему запрещены.
+
+МЕСТО ДЕЙСТВИЯ (библиотека):
+- Выбирай место из списка: двор (у дома), гостиная, кухня, спальня, ванная, прихожая, чердак, подвал, парк.
+- Место можно менять между кадрами, если этого требует история (дом ↔ двор ↔ парк) — но логично, без телепортаций внутри одной сцены.
+- В поле "place" пиши название из списка, а детали локации — через запятую (пример: "двор, крыльцо, зима").
+
 ПРАВИЛА ВЁРСТКИ:
 - Никакой равномерной сетки 2x2 и равных полос. Опиши геометрию КОНКРЕТНО, по частям страницы: какая панель занимает какую долю и где стоит (пример: «верхняя половина — одна широкая панель; ниже слева — узкая вертикальная; справа — доминантный кадр на 2/3; финал — широкая панель внизу»).
 - Доминантный кадр — кульминация, не меньше 40% площади страницы.
@@ -417,7 +422,7 @@ async function refreshStoryboard() {
   genStoryboardBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
-      model: currentTextModel,
+      model: STORYBOARD_MODEL,
       messages: [{ role: "user", content: buildStoryboardPrompt() }]
     });
     let raw = data.choices?.[0]?.message?.content || "";
@@ -502,7 +507,7 @@ async function refreshFrame(index, customAction) {
 Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры.
 Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"}`;
     const data = await zvenoFetch("text", {
-      model: currentTextModel,
+      model: STORYBOARD_MODEL,
       messages: [{ role: "user", content: prompt }]
     });
     let raw = (data.choices?.[0]?.message?.content || "").replace(/```json|```/g, "").trim();
@@ -590,7 +595,8 @@ function getCatReference() {
 IDENTITY LOCK: пропорции, форма головы и морды, цвет и узор шерсти, форма глаз и ушей, очки и худи — строго по референс-фото (первое вложенное изображение). Дизайн персонажа НЕ менять. Стилизация под Pixar относится к окружению, свету и чистоте рендера, а НЕ к упрощению кота.`;
 }
 
-function buildImagePrompt() {
+function buildImagePrompt(placeRefs) {
+  placeRefs = placeRefs || [];
   const r = currentData.rubric;
   const rubricPrompt = prompts[r] || "";
   const sounds = currentStoryboard.map((f, i) => ({ panel: i + 1, sound: f.sound })).filter(s => s.sound && s.sound !== "—");
@@ -598,10 +604,19 @@ function buildImagePrompt() {
     ? "No sound captions on this page."
     : `Draw the onomatopoeia "${sounds[0].sound}" in panel ${sounds[0].panel}, in bold comic lettering. The word must be spelled EXACTLY as given, in Russian Cyrillic letters (this is a Russian comic sound word, not an English word). Placement, color and style of the lettering are entirely up to you — make it beautiful and consistent with the page. It must be readable and must not overlap the cat's face.`;
 
+  const placeRefText = placeRefs.length
+    ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
+    : "No place reference attached — rely on the universe setting below and keep the same house consistent across panels.";
+
   return `Comic book page, 4 panels, asymmetric editorial layout on a PURE WHITE page background with thin white gutters. 3D Pixar animation style. Vertical 3:4 aspect ratio.
 
 MAIN CHARACTER (STRICT REFERENCE):
 ${getCatReference()}
+
+PLACE & WORLD:
+- Universe setting: a quiet AMERICAN SUBURB — single-family houses with front porches and chimneys, mailboxes by the sidewalk, green lawns, paved walkways, neighboring houses in sight. NO rural village, NO log cabins, NO barns. Interiors: cozy lived-in rooms of the same house (living room with a brick fireplace, kitchen, bedroom, bathroom, hallway, attic, basement) and a small suburban park.
+- ${placeRefText}
+- PLACE REFERENCE = DECOR, NOT A BACKGROUND: a place reference shows WHAT EXISTS in that location (room layout, furniture, porch, objects) — not the camera angle and not the rendering style. Render everything in the same 3D Pixar style as the cat, and shoot each panel at the camera angle from the storyboard hints. When several place references are attached, use the right one for the right panel.
 
 STORY DETAILS:
 - Product shown: ${currentData.product}
@@ -635,6 +650,9 @@ RUBBER WORLD (CARTOON PHYSICS FOR OBJECTS ONLY):
 - Objects have rubbery cartoon physics: boxes, packages, furniture and products can squish, stretch, bend, bulge or squeeze through narrow gaps without breaking. This exaggeration is the main source of comic escalation.
 - The cat himself stays SOLID and anatomically normal: no squishing, stretching or rubber deformation of the cat, even when everything around deforms.
 
+COMIC POSE:
+- At least ONE panel on the page must show the cat in a physically comic pose (hiding under furniture with only the tail visible, pressed flat to the floor, awkwardly stuck with the box on his back) while his face keeps the arc emotion. The cat stays SOLID — no rubber deformation of the cat.
+
 COMIC EFFECTS (ALLOWED AND ENCOURAGED):
 - Classic comic visual effects are welcome: speed lines, small impact stars, sparkles, glow, steam, sweat drops, motion trails.
 - Use them sparingly and with taste: effects should highlight the key moment (usually the dominant panel), not fill every panel.
@@ -650,6 +668,7 @@ STRICT NEGATIVE:
 }
 
 generateComicBtn.addEventListener("click", async () => {
+  const placeRefs = getPlaceRefs(3);
   comicStatus.textContent = "Рисую комикс…";
   comicStatus.style.display = "block";
   comicError.textContent = "";
@@ -658,10 +677,11 @@ generateComicBtn.addEventListener("click", async () => {
   const model = document.getElementById("modelSelect").value;
   const body = {
     model,
-    prompt: buildImagePrompt(),
+    prompt: buildImagePrompt(placeRefs),
     input_references: [
       { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
-      { image_url: currentData.productImageBase64 }
+      { image_url: currentData.productImageBase64 },
+      ...placeRefs.map(p => ({ image_url: PLACES_BASE + p.name + ".jpeg" }))
     ],
     n: 1,
     aspect_ratio: "3:4"
@@ -773,8 +793,9 @@ ${storyboardText}
 6. Отсылка к прошлому подвигу кота как к установленному факту: «Так я победил пылесос» — без объяснений.
 7. Словарные слова (ситуация, обстоятельства, регламент, избыточно, чрезмерно, мощность, характер, последствия) — точечная приправа: максимум 2 на пост, не подряд.
 
-ФИРМЕННЫЕ ФРАЗЫ — РОТАЦИЯ (строго):
-«Всё выглядело прилично. Это была ошибка», «Я не паниковал. Времени не было», «К вещи появились вопросы», «Дальше началось странное», «Всё под контролем. Почти» — максимум ОДНА на пост, по желанию или совсем без них. Не строй пост вокруг этих фраз и не возвращай их из поста в пост. Остальные фирменные обороты придумывай сам, в том же духе.
+ФИРМЕННЫЙ ОБОРОТ — максимум ОДИН на пост (по желанию):
+Формат: короткая сухая ироничная фраза в момент, когда всё пошло наперекосяк. Примеры формата: «Всё выглядело прилично. Это была ошибка» / «Я не паниковал. Времени не было».
+Эти примеры ДОСЛОВНО НЕЛЬЗЯ — придумай СВОЙ оборот в том же духе. Не строй пост вокруг оборота и не повторяй один и тот же оборот из поста в пост.
 
 ЗАПРЕЩЕНО: «жесть», «капец», «лол», «офигел» и любой чат-сленг; суетливая паника; клоунада; слова «быт» и однокоренные; звуковые эффекты картинки в тексте («Звук ВЖУХ» писать нельзя — звук живёт на картинке); слова «панель», «кадр» и нумерация кадров.
 
