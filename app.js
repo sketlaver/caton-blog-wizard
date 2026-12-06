@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.7
+// CATON Blog Wizard — app.js v3.10
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.7";
+const WIZARD_VERSION = "3.10";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -183,20 +183,46 @@ function buildIdeaPrompt() {
   const r = currentData.rubric;
   const rubricPrompt = prompts[r] || "";
   const ad = currentData.adlink ? `\nРекламная строка (можно использовать): ${currentData.adlink}` : "";
+  const season = seasonOf(new Date().getMonth() + 1);
+  const seasonGuide = {
+    "зима": "снегопад, метель, мороз, сосульки, сугробы",
+    "весна": "дождь, лужи, град, слякоть, сквозняк",
+    "лето": "жара, палящее солнце, гроза, пыль, духота",
+    "осень": "мокрый снег, ветер, лужи, мокрая листва, сырость"
+  }[season];
+
   return `${rubricPrompt}
 
 Товар: ${currentData.product}${ad}
+Сезон: ${season}. Атмосфера сезона и его мешающие факторы: ${seasonGuide}.
 
-Дополнительное правило юмора: смешно не «что случилось», а «как на это реагирует кот». CATON реагирует как кот: ему плевать на человеческие ценности. Подарок? Мелочь. Коробка? Вот это событие. Идея должна показывать эмоцию или странную ценность кота.
-Не используй слово «быт» и однокоренные.
+ЛОГИКА ИДЕЙ ПО РУБРИКЕ «${r}» (суть абсурда):
+- Против стихии: товар спасает кота от конкретной угрозы сезона. Два типа шутки: (а) товар как щит в эпичной ситуации; (б) кот дома, в полной безопасности, но всё равно спасается товаром от стихии за окном — в этом комизм.
+- Домашние аномалии: товар ведёт себя аномально дома, аномалия окрашена сезоном или жизнью дома (тепло, вода, свет, звуки, запахи). Никто не пострадал — предмет просто слишком хорош в своём деле.
+- Миссия бытовой важности: у кота есть задача (доставить, спасти, проверить, исполнить долг), сезон и мир ставят препятствия по пути. Товар — инструмент миссии или её саботажник.
+- Избыточная мощность: одно свойство товара гиперболизируется до абсурда и сталкивается с обстоятельствами сезона или дома.
+- Сохраняя лицо: кот допускает ошибку с товаром, но выходит с достоинством — ошибка естественно вытекает из сезона или ситуации.
 
-Выдай РОВНО ОДИН нумерованный список: 5 коротких идей (до 7 слов каждая), как указано в промте рубрики. Без описаний, без второго списка, без заголовков, без пояснений.
+Требования к идеям:
+1. Каждая идея обязательно привязана к текущему товару И к сезону. Если идею можно пересобрать с другим товаром без потери смысла — она плохая: переделай так, чтобы смешная часть зависела именно от свойств этого товара.
+2. Юмор: смешно не «что случилось», а «как на это реагирует кот». CATON реагирует как кот: ему плевать на человеческие ценности.
+3. 5 идей = 5 РАЗНЫХ механизмов шутки. Две идеи с одинаковым поворотом — брак. Не выдавай вариации одной шутки с разными словами.
+4. Не используй слово «быт» и однокоренные.
+
+Выдай РОВНО ОДИН нумерованный список: 5 идей, каждая — одно предложение до 20 слов, как указано в промте рубрики. Без описаний, без второго списка, без заголовков, без пояснений.
 Формат:
 1. идея
 2. идея
 3. идея
 4. идея
 5. идея`;
+}
+
+function seasonOf(month) {
+  if (month === 12 || month <= 2) return "зима";
+  if (month <= 5) return "весна";
+  if (month <= 8) return "лето";
+  return "осень";
 }
 
 async function refreshIdeas() {
@@ -290,12 +316,16 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 
 ДРАМАТУРГИЯ (самая важная часть, обязательна):
 - 4 кадра = 4 РАЗНЫХ состояния сцены. Ни один кадр не повторяет позу, место или ситуацию предыдущего — каждое состояние продвигает историю.
-- Дуга эмоций строго по кадрам: кадр 1 — уверенность или ирония; кадр 2 — раздражение, проблема нарастает; кадр 3 — КАТАСТРОФА: комичный шок, недоумение на пике, самый яркий кадр; кадр 4 — достоинство восстановлено, кот как победитель.
+- Дуга эмоций строго по кадрам: кадр 1 — уверенность или ирония; кадр 2 — раздражение, проблема нарастает; кадр 3 — КАТАСТРОФА: комичный шок, недоумение на пике, самый яркий кадр; кадr 4 — достоинство восстановлено, кот как победитель.
 - Обязателен ПОВОРОТ в кадре 3: товар или обстоятельства срабатывают ЧРЕЗМЕРНО — что-то рухнуло, взорвалось, улетело, замело, взбесилось, перегрелось. Не «мелкая неприятность» и не «кот размышляет».
 - ЗАКОН МАСШТАБА: катастрофа крупно и необратимо меняет ВСЮ сцену — комната завалена, двор превращён в поле катастрофы, предмет вырос до гротескных размеров, порядок сменился хаосом. Лёгкое столкновение или маленькая оплошность — не катастрофа, а лишь намёк на неё. После кадра 3 мир должен выглядеть так, чтобы кадр 4 с котом-победителем читался как эпилог великодушия.
 - Причина катастрофы — товар или физика мира, а не глупость кота. Кот не клоун.
 - Товар встроен в события, а не показан как витрина.
 - Не используй слово «быт» и однокоренные.
+
+РАКУРСЫ (смелость разрешена):
+- Если необычный ракурс делает сцену смешнее — используй его: POV изнутри предмета (взгляд изнутри коробки наружу), сквозь щель, снизу (worm's-eye), от пола, вид сверху. Эталон удачи — «POV изнутри коробки» из прошлых генераций.
+- В поле "camera" пиши ракурс как прямую команду художнику: «POV изнутри коробки наружу», «снизу от пола», «впритык сквозь щель», а не «красивый ракурс».
 
 ПРАВИЛА ВЁРСТКИ:
 - Никакой равномерной сетки 2x2 и равных полос. Опиши геометрию КОНКРЕТНО, по частям страницы: какая панель занимает какую долю и где стоит (пример: «верхняя половина — одна широкая панель; ниже слева — узкая вертикальная; справа — доминантный кадр на 2/3; финал — широкая панель внизу»).
@@ -502,7 +532,9 @@ dignity = half-closed eyes, chin up, arms crossed, winner's posture.`;
 }
 
 function getCatReference() {
-  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, уши торчком, очки с тонкой оправой, синее худи. 3D Pixar render, мягкое студийное освещение, характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.`;
+  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, уши торчком, очки с тонкой оправой, синее худи. Характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.
+
+IDENTITY LOCK: пропорции, форма головы и морды, цвет и узор шерсти, форма глаз и ушей, очки и худи — строго по референс-фото (первое вложенное изображение). Дизайн персонажа НЕ менять. Стилизация под Pixar относится к окружению, свету и чистоте рендера, а НЕ к упрощению кота.`;
 }
 
 function buildImagePrompt() {
@@ -536,10 +568,19 @@ LAYOUT RULES:
 CHARACTER & CONSEQUENCE RULES:
 - The cat's facial expression is unique in every panel and MUST escalate along the arc: confident/ironic in panel 1, clearly irritated in panel 2, comic shock or puzzlement at its peak in panel 3 (the catastrophe is a big physical event, not a mild inconvenience), dignity restored in panel 4. Expressions must differ visibly from panel to panel. If the storyboard hints are milder than this arc, follow the arc.
 ${getEmotionGuideEn()}
-- The reference photo defines the cat's IDENTITY (face, glasses, hoodie) — NOT the facial expression of the panels. Every panel's expression comes from the storyboard hints and the emotion arc above.
+- The reference photo (first attached image) defines the cat's IDENTITY: proportions, head and muzzle shape, fur color and pattern, ears, glasses and hoodie. Do NOT simplify or cartoonify the cat beyond the reference. 3D Pixar stylization applies to the environment, lighting and render finish — never to redesigning the cat. The facial expression of every panel comes from the storyboard hints and the emotion arc above.
 - In the dominant panel the facial expression may be pushed toward comic exaggeration, while the cat's posture and manners stay composed and stylish.
 - The cat NEVER looks like a hysterical meme cat: no slobbering panic, no cartoonish clowning. Even shock must be stylish.
 - The product is part of the story, shown in use, not as a showcase.
+
+DIRECTOR MODE (STORYBOARD IS LAW):
+- Storyboard hints are literal camera and staging commands, not suggestions. "camera: POV from inside the box" means the shot is taken from inside the box looking out through the opening; "camera: top-down view" means exactly that angle.
+- Do not replace the planned shot with a "nicer" one. If the hinted angle is unusual (POV from inside an object, through a slit, worm's-eye from the floor), render it exactly.
+- Exact > pretty. Never sacrifice the planned action, angle or scale for decoration. If a hint conflicts with taste, follow the hint.
+
+RUBBER WORLD (CARTOON PHYSICS FOR OBJECTS ONLY):
+- Objects have rubbery cartoon physics: boxes, packages, furniture and products can squish, stretch, bend, bulge or squeeze through narrow gaps without breaking. This exaggeration is the main source of comic escalation.
+- The cat himself stays SOLID and anatomically normal: no squishing, stretching or rubber deformation of the cat, even when everything around deforms.
 
 COMIC EFFECTS (ALLOWED AND ENCOURAGED):
 - Classic comic visual effects are welcome: speed lines, small impact stars, sparkles, glow, steam, sweat drops, motion trails.
