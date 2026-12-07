@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.14
+// CATON Blog Wizard — app.js v3.15
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.14";
+const WIZARD_VERSION = "3.15";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -408,19 +408,24 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 ${getEmotionGuideRu()}
 - В поле "mood" пиши ярлык из словаря плюс короткую физическую примету, пример: "ШОК: уши прижаты, зрачки сжаты, корпус откинулся".
 
-ЗВУКИ (словарь):
-БАМ, БУМ, ШМЯХ (удар, падение) | ШУХ, ТРЕСЬ (скольжение, рывок) | ХРУСЬ (хруст, треск) | ПШШ (лопание, шипение, поток воздуха) | ВЖЖ, ФШШ (гудение, поток воздуха) | ДЗЫНЬ (звон, металл, стекло) | КАП, ХЛЮП (капли, лужа) | ТУК-ТУК (шаги, стук) | ВЖУХ (внезапное появление или исчезновение).
-Правила: максимум ОДИН звук на всю страницу; звук должен физически соответствовать событию кадра; в тихих моментах — "—"; никаких других звуков; пиши звук ТОЛЬКО кириллицей, как в словаре (БАМ, а не BAM).
+СВЕТОВАЯ ПРЕСЕТ-СЦЕНА (эффект «красивого кадра»):
+- Ровно в ОДНОМ кадре страницы появляется световой/стихийный эффект — «кадр-открытка», встроенный в сюжет. Пресет на выбор:
+  ЭПИК — стихия или сила бушует вокруг кота: молнии, вихрь снега, ледяные кристаллы, луч света сверху. Кот спокоен внутри стихии; контраст «маленький кот — огромная стихия».
+  ПРОЖЕКТОР — театральный прожектор или сценический свет, которого в комнате быть не должно: пафосная подача бытового, позёрство.
+  ТИШИНА — тёплый закатный или вечерний свет, мягкие тени, силуэт: суета мира улеглась. Идеален для финала.
+- Правила: эффект должен быть МОТИВИРОВАН сюжетом (стихия — от товара или происшествия кадра; прожектор — кто-то включил; тишина — после катастрофы). Стихия НЕ враг: кот либо внутри неё, либо игнорирует её, либо наблюдает. ОДНА яркая деталь масштаба (одна огромная луна, один луч, один вихрь) — не каша из десяти молний. Остальным кадрам — обычный свет сцены (см. контекст сцены).
+- Естественные слоты: ЭПИК — катастрофа (кадр 3); ТИШИНА или ПРОЖЕКТОР — финал (кадр 4). Решение за тобой, если сюжет требует иначе.
+- В поле "light" пиши: "epic", "spotlight" или "quiet"; в кадрах без эффекта — "".
 
 Верни СТРОГО JSON без markdown:
 {
   "scene": {"time_of_day": "morning|day|evening|night", "season_details": "что видно за окнами и в декоре, по-английски, без дат"},
   "layout": "краткое описание вёрстки страницы",
   "dominant_frame": 1-4,
-  "frame1": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"},
-  "frame2": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"},
-  "frame3": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "ШУХ"},
-  "frame4": {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"}
+  "frame1": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": ""},
+  "frame2": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": ""},
+  "frame3": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "epic"},
+  "frame4": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "quiet"}
 }
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
@@ -459,7 +464,7 @@ async function refreshStoryboard(forceGpt) {
       camera: sb[`frame${i}`]?.camera || "",
       place: sb[`frame${i}`]?.place || "",
       mood: sb[`frame${i}`]?.mood || "",
-      sound: sb[`frame${i}`]?.sound || "—"
+      light: sb[`frame${i}`]?.light || ""
     }));
     renderStoryboard();
     approveStoryboardBtn.style.display = "block";
@@ -483,11 +488,11 @@ function renderStoryboard() {
     const card = document.createElement("div");
     card.className = "storyboard-card";
     const extras = [f.camera, f.place, f.mood].filter(x => x).join(" · ");
-    const soundLabel = f.sound && f.sound !== "—" ? `<div style="color:#c47f00;font-size:12px;margin-top:4px;">звук: ${f.sound}</div>` : "";
+    const lightLabel = f.light ? `<div style="color:#8e24aa;font-size:12px;margin-top:4px;">свет: ${f.light === "epic" ? "эпик" : f.light === "spotlight" ? "прожектор" : "тишина"}</div>` : "";
     card.innerHTML = `<div style="font-size:12px;color:#999;">Кадр ${i + 1}</div>
       <p><strong>${f.action}</strong></p>
       ${extras ? `<div style="color:#666;font-size:13px;">${extras}</div>` : ""}
-      ${soundLabel}`;
+      ${lightLabel}`;
     block.appendChild(card);
 
     // Поле своего варианта — ПОД карточкой, на всю ширину
@@ -527,8 +532,8 @@ async function refreshFrame(index, customAction) {
 Идея: ${currentIdea}
 Текущая раскадровка: ${JSON.stringify(currentStoryboard)}
 
-Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры. Время суток и сезон сцены сохраняй (${currentScene.timeOfDay || "день"}).
-Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "sound": "—"}`;
+Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры. Время суток и сезон сцены сохраняй (${currentScene.timeOfDay || "день"}). Световую пресет-сцену кадра верни как было ("${currentStoryboard[index].light || ""}"), или назначь, если это тот самый «красивый кадр»: "epic", "spotlight" или "quiet".
+Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": ""}`;
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
       messages: [{ role: "user", content: prompt }]
@@ -541,7 +546,7 @@ async function refreshFrame(index, customAction) {
       camera: f.camera || "",
       place: f.place || "",
       mood: f.mood || "",
-      sound: f.sound || "—"
+      light: f.light || currentStoryboard[index].light
     };
     renderStoryboard();
   } catch (e) {
@@ -587,7 +592,7 @@ function buildFramesText() {
     if (f.camera) parts.push(`camera: ${f.camera}`);
     if (f.place) parts.push(`place: ${f.place}`);
     if (f.mood) parts.push(`expression: ${f.mood}`);
-    if (f.sound && f.sound !== "—") parts.push(`sound: ${f.sound}`);
+    if (f.light) parts.push(`light: ${f.light}`);
     return "- " + parts.join(", ");
   }).join("\n");
 }
@@ -622,10 +627,15 @@ function buildImagePrompt(placeRefs) {
   placeRefs = placeRefs || [];
   const r = currentData.rubric;
   const rubricPrompt = prompts[r] || "";
-  const sounds = currentStoryboard.map((f, i) => ({ panel: i + 1, sound: f.sound })).filter(s => s.sound && s.sound !== "—");
-  const soundText = sounds.length === 0
-    ? "No sound captions on this page."
-    : `Draw the onomatopoeia "${sounds[0].sound}" in panel ${sounds[0].panel}, in bold comic lettering. The word must be spelled EXACTLY as given, in Russian Cyrillic letters (this is a Russian comic sound word, not an English word). Placement, color and style of the lettering are entirely up to you — make it beautiful and consistent with the page. It must be readable and must not overlap the cat's face.`;
+  const LIGHT_TEXT = {
+    epic: "the element rages AROUND the cat — lightning, snow vortex, ice crystals, a beam of light from above — while the cat stays CALM inside it; small cat vs huge element; the element is never the cat's enemy",
+    spotlight: "a theatrical spotlight hits the cat — stage lighting that should NOT exist in this room; celebrity posing energy, strong contrast",
+    quiet: "warm golden-hour light, soft shadows, gentle silhouette; the noise of the world has settled; peaceful epilogue energy"
+  };
+  const lightFrame = currentStoryboard.findIndex(f => f.light);
+  const lightText = lightFrame === -1
+    ? "No special light effect on this page — keep the scene lighting consistent across panels."
+    : `Panel ${lightFrame + 1} carries the ONE beautiful light effect: ${LIGHT_TEXT[currentStoryboard[lightFrame].light] || LIGHT_TEXT.epic}. The effect is BUILT INTO THE STORY, not decoration. It needs ONE large scale detail (one huge moon, one beam, one vortex) — not ten. The element or light is NEVER the cat's enemy. All other panels keep the normal scene lighting from the storyboard.`;
 
   const placeRefText = placeRefs.length
     ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
@@ -688,11 +698,11 @@ COMIC EFFECTS (ALLOWED AND ENCOURAGED):
 - Use them sparingly and with taste: effects should highlight the key moment (usually the dominant panel), not fill every panel.
 - Effects are pure graphics only.
 
-SOUND EFFECT (FOLLOW EXACTLY):
-${soundText}
+SCENE LIGHT (ONE BEAUTIFUL FRAME — IF THE STORYBOARD ASKS):
+${lightText}
 
 STRICT NEGATIVE:
-- NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo, (b) the neon "CATON" sign, (c) the single sound word specified in SOUND EFFECT (if any). No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words.
+- NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo, (b) the neon "CATON" sign. No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words, no sound words or onomatopoeia anywhere — the image tells the story without "БАМ", "ПШШ" and similar.
 - No photorealistic other animals; any other animals must be 3D Pixar style, not photoreal.
 - The cat must be clearly recognizable in every panel: same face, glasses, hoodie, confident dignity.`;
 }
@@ -798,7 +808,7 @@ function buildStoryPrompt() {
   const r = currentData.rubric;
   const rubricPrompt = prompts[r] || "";
   const storyboardText = currentStoryboard.map((f, i) => {
-    const extras = [f.camera, f.place, f.mood, f.sound !== "—" ? `звук: ${f.sound}` : ""]
+    const extras = [f.camera, f.place, f.mood, f.light ? `свет: ${f.light}` : ""]
       .filter(x => x).join(", ");
     return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
   }).join("\n");
@@ -818,9 +828,9 @@ ${currentScene.timeOfDay ? `Сцена: ${currentScene.timeOfDay}${currentScene.
 ГОЛОС CATON:
 — CATON — серьёзный герой в несерьёзной вселенной. Не клоун: клоунский мир вокруг него. Он не побеждает абсурд — он сохраняет достоинство внутри него. Дуга любой записи: обычный план → раздражение → катастрофа эпического масштаба → достоинство восстановлено.
 — Товар — не вещь, а артефакт с избыточной мощностью: натворил то, чего от него не ждали. Характеристики НЕ перечислять (никаких ватт, режимов, сантиметров): показывай товар через то, что он натворил. Не «мощный обогреватель», а «он дул на первый режим так, как другие дуют на третий».
-— Тон: сухой, мемуарный, слегка высокомерный хроникёр собственных бедствий. Он не унижает себя первым: не «я дурак», а «некоторые обстоятельства были недооценены».
+— Тон: сухой, мемуарный, слегка высокомерный хроникёр собственных бедствий. Он не унижает себя первым: вместо «я дурак» — сухая констатация чужой вины, сказанная как факт о мире.
 
-ПРИЁМЫ ЖИВОЙ РЕЧИ (выбери 3–4 разных на пост):
+ПРИЁМЫ ЖИВОЙ РЕЧИ (выбери 3–4 разных на пост). Примеры внутри — образец интонации и структуры: ДОСЛОВНО их не копируй, придумывай свои фразы в том же духе:
 1. Числа с притворной точностью: «Десять минут. Двадцать. Потом час.», «Четыре раза. Может, шесть.»
 2. Псевдологика вслух с серьёзным лицом: «Значит, они играют на одном поле», «На самом деле — не было.»
 3. Поправка в скобках: «Я контролировал ситуацию (нет)»
@@ -832,7 +842,7 @@ ${currentScene.timeOfDay ? `Сцена: ${currentScene.timeOfDay}${currentScene.
 ФИРМЕННЫЙ ОБОРОТ — максимум ОДИН на пост (по желанию):
 Формат: короткая сухая ироничная фраза из двух частей через точку, сказанная в момент, когда всё пошло наперекосяк: первая часть — констатация, вторая — короткое следствие. Придумай СВОЙ оборот: уникальный для этого поста, не встречавшийся в прошлых записях. Не строй пост вокруг оборота.
 
-ЗАПРЕЩЕНО: «жесть», «капец», «лол», «офигел» и любой чат-сленг; суетливая паника; клоунада; слова «быт» и однокоренные; звуковые эффекты картинки в тексте («Звук ВЖУХ» писать нельзя — звук живёт на картинке); слова «панель», «кадр» и нумерация кадров.
+ЗАПРЕЩЕНО: «жесть», «капец», «лол», «офигел» и любой чат-сленг; суетливая паника; клоунада; слова «быт» и однокоренные; звуковые эффекты и звукоподражания в тексте; слова «панель», «кадр» и нумерация кадров.
 
 ШАБЛОН ЗАПИСИ (соблюдай строго):
 ДНЕВНИК CATON.
