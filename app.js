@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.15
+// CATON Blog Wizard — app.js v3.16
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.15";
+const WIZARD_VERSION = "3.16";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -177,6 +177,15 @@ backBtn.addEventListener("click", () => {
   step1.style.display = "block";
 });
 
+// Приведение названий рубрик: значение селекта и ключи формул могут отличаться («Сохраняет лицо» vs «Сохраняя лицо»)
+function rubricKey(r) {
+  const aliases = {
+    "Сохраняет лицо": "Сохраняя лицо",
+    "Предмет с избыточной мощностью": "Избыточная мощность"
+  };
+  return aliases[r] || r;
+}
+
 function buildIdeaPrompt() {
   const r = currentData.rubric;
   const ad = currentData.adlink ? `\nРекламная строка (можно использовать): ${currentData.adlink}` : "";
@@ -234,7 +243,7 @@ function buildIdeaPrompt() {
       ],
       negative: "Оплошность — только самого кота. Без аномалий товара и без катастроф: мир не рушится, ошибся кот."
     }
-  }[r];
+  }[rubricKey(r)];
 
   return `Ты придумываешь идеи для комикса CATON.
 Товар: ${currentData.product}${ad}
