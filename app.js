@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.16
+// CATON Blog Wizard — app.js v3.17
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.16";
+const WIZARD_VERSION = "3.17";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -52,8 +52,7 @@ let currentIdea = "";
 let currentStoryboard = [];
 let currentLayout = "", currentDominant = 3;
 let lastComicImage = null;
-let lastStoryFooter = "";
-let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyGptBtn, storyboardGptBtn;
+let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyGptBtn, storyboardGptBtn, historyVision, historyVisionLabel;
 let currentScene = { timeOfDay: "", seasonDetails: "" };
 let ideaReqSeq = 0, storyboardReqSeq = 0, frameReqSeq = 0;
 
@@ -423,6 +422,7 @@ ${getEmotionGuideRu()}
   ПРОЖЕКТОР — театральный прожектор или сценический свет, которого в комнате быть не должно: пафосная подача бытового, позёрство.
   ТИШИНА — тёплый закатный или вечерний свет, мягкие тени, силуэт: суета мира улеглась. Идеален для финала.
 - Правила: эффект должен быть МОТИВИРОВАН сюжетом (стихия — от товара или происшествия кадра; прожектор — кто-то включил; тишина — после катастрофы). Стихия НЕ враг: кот либо внутри неё, либо игнорирует её, либо наблюдает. ОДНА яркая деталь масштаба (одна огромная луна, один луч, один вихрь) — не каша из десяти молний. Остальным кадрам — обычный свет сцены (см. контекст сцены).
+- ВОЗМОЖНОСТЬ (не правило): в кадре с эффектом фон можно ПОЛНОСТЬЮ ЗАМЕНИТЬ — вместо комнаты или двора оставить тёмную заливку или пустую сцену, из которой свет и выделяет героя (сценический прожектор, огромная луна на тёмном небе). Применяй, только если это делает кадр сильнее и не ломает сюжет; если заменяешь — допиши в поле "camera" или "action" этого кадра, что фон заменён (пример: «прожектор, фон — тёмная заливка»). Кадры без эффекта не трогай.
 - Естественные слоты: ЭПИК — катастрофа (кадр 3); ТИШИНА или ПРОЖЕКТОР — финал (кадр 4). Решение за тобой, если сюжет требует иначе.
 - В поле "light" пиши: "epic", "spotlight" или "quiet"; в кадрах без эффекта — "".
 
@@ -644,7 +644,7 @@ function buildImagePrompt(placeRefs) {
   const lightFrame = currentStoryboard.findIndex(f => f.light);
   const lightText = lightFrame === -1
     ? "No special light effect on this page — keep the scene lighting consistent across panels."
-    : `Panel ${lightFrame + 1} carries the ONE beautiful light effect: ${LIGHT_TEXT[currentStoryboard[lightFrame].light] || LIGHT_TEXT.epic}. The effect is BUILT INTO THE STORY, not decoration. It needs ONE large scale detail (one huge moon, one beam, one vortex) — not ten. The element or light is NEVER the cat's enemy. All other panels keep the normal scene lighting from the storyboard.`;
+    : `Panel ${lightFrame + 1} carries the ONE beautiful light effect: ${LIGHT_TEXT[currentStoryboard[lightFrame].light] || LIGHT_TEXT.epic}. The effect is BUILT INTO THE STORY, not decoration. It needs ONE large scale detail (one huge moon, one beam, one vortex) — not ten. The element or light is NEVER the cat's enemy. All other panels keep the normal scene lighting from the storyboard. If the storyboard text for this panel mentions a replaced or dark background, do it: replace THIS panel's background with a dark poster-like fill or a bare void — the light itself isolates the hero (a theatrical spotlight, a huge moon on a dark sky). Only this panel changes; all other panels keep the normal scene background.`;
 
   const placeRefText = placeRefs.length
     ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
@@ -745,6 +745,8 @@ generateComicBtn.addEventListener("click", async () => {
     img.src = src;
     img.style.cssText = "width:100%;border-radius:12px;";
     comicResult.appendChild(img);
+    historyVisionLabel.style.display = "block";
+    historyVision.style.display = "block";
     historyBtn.style.display = "block";
   } catch (e) {
     comicError.textContent = "Ошибка: " + e.message;
@@ -757,11 +759,21 @@ generateComicBtn.addEventListener("click", async () => {
 
 // ---------- Шаг «История» ----------
 (function injectHistoryUI() {
+  historyVisionLabel = document.createElement("div");
+  historyVisionLabel.textContent = "Моя оценка картинки (что я вижу — необязательно, но учитывается)";
+  historyVisionLabel.style.cssText = "display:none;font-size:12px;color:#999;margin-top:12px;";
+  comicResult.parentNode.insertBefore(historyVisionLabel, comicResult.nextSibling);
+
+  historyVision = document.createElement("textarea");
+  historyVision.placeholder = "Что реально происходит на картинке: что попало в кадры, что пропало, как кот на самом деле застрял…";
+  historyVision.style.cssText = "display:none;width:100%;min-height:90px;box-sizing:border-box;padding:10px;font-size:14px;";
+  comicResult.parentNode.insertBefore(historyVision, historyVisionLabel.nextSibling);
+
   historyBtn = document.createElement("button");
   historyBtn.textContent = "Написать историю";
   historyBtn.style.cssText = "display:none;width:100%;margin-top:16px;padding:12px;";
   historyBtn.addEventListener("click", () => generateHistory());
-  comicResult.parentNode.insertBefore(historyBtn, comicResult.nextSibling);
+  comicResult.parentNode.insertBefore(historyBtn, historyVision.nextSibling);
 
   historyStatus = document.createElement("div");
   historyStatus.style.cssText = "color:#777;font-size:14px;margin-top:8px;display:none;";
@@ -813,7 +825,7 @@ generateComicBtn.addEventListener("click", async () => {
   comicResult.parentNode.insertBefore(historyCopyBtn, historyRefreshBtn.nextSibling);
 })();
 
-function buildStoryPrompt() {
+function buildStoryPrompt(userVision) {
   const r = currentData.rubric;
   const rubricPrompt = prompts[r] || "";
   const storyboardText = currentStoryboard.map((f, i) => {
@@ -822,13 +834,18 @@ function buildStoryPrompt() {
     return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
   }).join("\n");
 
-  lastStoryFooter = `\n\n🛒 Тот самый ${currentData.product}: ${currentData.adlink || "[ССЫЛКА]"}\n———\nАртикул: ${currentData.article || "[АРТИКУЛ]"}`;
+  const visionText = userVision && userVision.trim()
+    ? `ВИДЕНИЕ ХОЗЯИНА (что реально происходит на картинке, по его наблюдению — ПРИОРИТЕТ):
+${userVision.trim()}
+Если видение расходится с раскадровкой — верь видению: строй сюжет по нему. Раскадровка — только замысел, который мог не получиться на картинке.
+`
+    : "";
 
   return `Ты — голос CATON, летописец его дневника. На входе: готовая страница комикса (приложена как картинка) и раскадровка (замысел сцены).
 
 РАСКРАДРОВКА (замысел):
 ${currentScene.timeOfDay ? `Сцена: ${currentScene.timeOfDay}${currentScene.seasonDetails ? `, ${currentScene.seasonDetails}` : ""}\n` : ""}${storyboardText}
-
+${visionText}
 Рубрика: ${r}
 Промт рубрики: ${rubricPrompt}
 Товар: ${currentData.product}
@@ -851,6 +868,13 @@ ${currentScene.timeOfDay ? `Сцена: ${currentScene.timeOfDay}${currentScene.
 ФИРМЕННЫЙ ОБОРОТ — максимум ОДИН на пост (по желанию):
 Формат: короткая сухая ироничная фраза из двух частей через точку, сказанная в момент, когда всё пошло наперекосяк: первая часть — констатация, вторая — короткое следствие. Придумай СВОЙ оборот: уникальный для этого поста, не встречавшийся в прошлых записях. Не строй пост вокруг оборота.
 
+БЛОК ССЫЛКИ (всегда, после Пы.Сы.):
+Первая строка: «🛒 <твоя формулировка>: (ссылка на товар)» — сформулируй сам: согласуй род и падеж с товаром, можешь обыграть его через сюжет (примеры: «Тот самый победитель сосульки», «Та самая шапка с помпоном»). Затем:
+———
+Артикул: (артикул)
+Реклама. Информация о рекламодателях по ссылке: (рекламная ссылка)
+Плейсхолдеры в скобках оставляй как есть — их заменит автор. Не вставляй реальные ссылки и артикулы.
+
 ЗАПРЕЩЕНО: «жесть», «капец», «лол», «офигел» и любой чат-сленг; суетливая паника; клоунада; слова «быт» и однокоренные; звуковые эффекты и звукоподражания в тексте; слова «панель», «кадр» и нумерация кадров.
 
 ШАБЛОН ЗАПИСИ (соблюдай строго):
@@ -869,7 +893,7 @@ ${currentScene.timeOfDay ? `Сцена: ${currentScene.timeOfDay}${currentScene.
 4. Эмодзи: 1–2 на строку, в конце фразы, в тон сказанному. Не в каждой строке обязательно, но не меньше трёх на пост.
 5. Конкретика вместо абстракций: юмор — в реакции кота на конкретную деталь, а не в перечислении состояний.
 6. Если картинка расходится с замыслом — пиши так, чтобы история читалась по картинке.
-7. Ссылку на товар, рекламную строку и артикул в текст НЕ пиши — блок ссылок добавляется автоматически после Пы.Сы.
+7. В основном тексте истории (до Пы.Сы.) не пиши ссылку, рекламную строку и артикул — блок ссылки идёт отдельным блоком ПОСЛЕ Пы.Сы. по правилу БЛОК ССЫЛКИ.
 8. Пы.Сы. — отдельной строкой, панч №2, не повторяет финальную шутку.
 
 Выдай только текст поста, без пояснений и без кавычек.`;
@@ -892,14 +916,14 @@ async function generateHistory(forceGpt) {
       messages: [{
         role: "user",
         content: [
-          { type: "text", text: buildStoryPrompt() },
+          { type: "text", text: buildStoryPrompt(historyVision ? historyVision.value : "") },
           { type: "image_url", image_url: { url: lastComicImage } }
         ]
       }]
     });
     const text = data.choices?.[0]?.message?.content?.trim();
     if (!text) throw new Error("пустой ответ");
-    historyResult.textContent = text + lastStoryFooter;
+    historyResult.textContent = text;
     historyResult.style.display = "block";
     historyRefreshBtn.style.display = "block";
     historyGptBtn.style.display = "block";
