@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.20
+// CATON Blog Wizard — app.js v3.21
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.20";
+const WIZARD_VERSION = "3.21";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -114,6 +114,17 @@ const POSE_LIBRARY = [
 function getPoseEn(name) {
   const p = POSE_LIBRARY.find(x => x.ru === (name || "").trim().toLowerCase());
   return p ? p.en : "";
+}
+
+// ---------- Библиотека вёрстки (v3.21): шаблоны страницы, проверяются на живых прогонах ----------
+const LAYOUT_LIBRARY = [
+  { key: "CLASSIC", en: "Template CLASSIC: zone A — wide top strip across the full width (~30% of page height); zone B — middle-left, narrow vertical panel (~35% of page width); zone C — middle-right, the DOMINANT panel (~65% of width); zone D — wide bottom strip across the full width. Separator lines between panels are straight." },
+  { key: "CENTER DOMINANT", en: "Template CENTER DOMINANT: zones A and B — top row side by side (each ~50% of width, ~35% of height); zone C — center, the DOMINANT panel across the full width (~40% of height); zone D — wide bottom strip across the full width. Separator lines are straight." },
+  { key: "DIAGONAL", en: "Template DIAGONAL: zone A — wide top strip across the full width; zone B — middle-left panel; zone C — the DOMINANT panel on the right, its boundary with zone B is ONE dynamic diagonal separator line; zone D — wide bottom strip across the full width. Other separator lines are straight." }
+];
+function getLayoutEn() {
+  const t = LAYOUT_LIBRARY.find(x => (currentLayout || "").toUpperCase().includes(x.key));
+  return t ? `${t.en} Panel placement: ${currentLayout}` : currentLayout;
 }
 
 // ---------- Шаг 1: версия, подсказки, превью ----------
@@ -250,7 +261,7 @@ function buildIdeaPrompt() {
 
 ФОРМУЛА: ${rubric.formula}
 
-ПРИМЕРЫ (это образец структуры и интонации; в своих идеях подставляй текущий товар):
+ПРИМЕРЫ (это образец структуры и интонации; в своих идей подставляй текущий товар):
 ${rubric.examples.map((x, i) => `${i + 1}. ${x}`).join("\n")}
 
 ЗАПРЕЩЕНО В ЭТОЙ РУБРИКЕ: ${rubric.negative}
@@ -415,10 +426,13 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - Место можно менять между кадрами, если этого требует история (дом ↔ двор ↔ парк) — но логично, без телепортаций внутри одной сцены.
 - В поле "place" пиши название из списка, а детали локации — через запятую (пример: "двор, крыльцо, зима").
 
-ПРАВИЛА ВЁРСТКИ:
-- Никакой равномерной сетки 2x2 и равных полос. Опиши геометрию КОНКРЕТНО, по частям страницы: какая панель занимает какую долю и где стоит (пример: «верхняя половина — одна широкая панель; ниже слева — узкая вертикальная; справа — доминантный кадр на 2/3; финал — широкая панель внизу»).
-- Доминантный кадр — кульминация, не меньше 40% площади страницы.
-- ФИНАЛ: 4-й кадр — отдельная полноценная панель (минимум четверть страницы), не вставка в углу. Панели могут перекрываться и выходить за границы блока.
+ВЁРСТКА (выбери РОВНО ОДИН шаблон и распредели кадры по зонам):
+- Шаблон «КЛАССИКА»: зона A — верхняя широкая полоса во всю ширину (~30% высоты страницы); зона B — середина слева, узкая вертикальная (~35% ширины); зона C — середина справа, ДОМИНАНТ (~65% ширины); зона D — нижняя широкая полоса во всю ширину. Границы — прямые.
+- Шаблон «ДОМИНАНТА В ЦЕНТРЕ»: зона A — верх слева и зона B — верх справа, рядышком (каждая ~50% ширины, ~35% высоты); зона C — центр, ДОМИНАНТ во всю ширину (~40% высоты); зона D — нижняя полоса во всю ширину. Границы — прямые.
+- Шаблон «ДИАГОНАЛЬ»: зона A — верхняя широкая полоса во всю ширину; зона B — середина слева; зона C — ДОМИНАНТ справа, граница между зонами B и C — одна динамичная НАКЛОННАЯ (диагональная) линия разделения; зона D — нижняя широкая полоса. Остальные границы — прямые.
+- Кульминационный кадр ставь в ДОМИНАНТНУЮ зону (не меньше 40% площади страницы). Финальный кадр — всегда отдельная полноценная панель, не вставка в углу.
+- Панели НЕ перекрываются и НЕ выходят за края страницы: каждая занимает свою зону, между соседними всегда видимый разделитель — чистая белая щель или тонкая линия.
+- В поле "layout" пиши НА АНГЛИЙСКОМ: имя шаблона (CLASSIC / CENTER DOMINANT / DIAGONAL) и раскладку кадров, пример: "CLASSIC: panel 1 — zone A; panel 2 — zone B; panel 3 — zone C (dominant); panel 4 — zone D".
 
 ЭМОЦИИ КОТА:
 - Выражение морды уникально в каждом кадре и идёт ПО ДУГЕ истории: уверенный или ироничный в начале, раздражённый или недовольный при проблеме, недоумевающий или шокированный в катастрофе, восстанавливающий достоинство в финале.
@@ -610,7 +624,7 @@ function buildImagePrompt(placeRefs) {
   const lightFrame = currentStoryboard.findIndex(f => f.light);
   const lightText = lightFrame === -1
     ? "No special light effect on this page — keep the scene lighting consistent across panels."
-    : `Panel ${lightFrame + 1} carries the ONE beautiful light effect: ${LIGHT_TEXT[currentStoryboard[lightFrame].light] || LIGHT_TEXT.epic}. It is BUILT INTO THE STORY, not decoration, with ONE large scale detail (one huge moon, one beam, one vortex) — not ten. If the storyboard mentions a replaced or dark background for this panel, replace THIS panel's background with a dark poster-like fill or bare void — the light isolates the hero. Only this panel changes.`;
+    : `Panel ${lightFrame + 1} carries the ONE beautiful light effect: ${LIGHT_TEXT[currentStoryboard[lightFrame].light] || LIGHT_TEXT.epic}. It is BUILT INTO THE STORY, not decoration, with ONE large scale detail (one huge moon, one beam, one vortex) — not ten. Render the effect as FLAT 2D comic-book graphics layered on top of the 3D scene — clean bold shapes, poster colors, hard edges, like a hand-drawn sticker on a 3D render; the cat himself stays FULLY 3D with volume and soft shading. If the storyboard mentions a replaced or dark background for this panel, replace THIS panel's background with a dark poster-like fill or bare void — the light isolates the hero. Only this panel changes.`;
 
   const placeRefText = placeRefs.length
     ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
@@ -634,10 +648,11 @@ STORY:
 - Idea: ${currentIdea}
 - Panels:
 ${buildFramesText()}
-${currentLayout ? `- Page layout (FOLLOW EXACTLY): ${currentLayout}\n` : ""}- Dominant panel: panel ${currentDominant} — visually largest (at least 40% of the page).
+${currentLayout ? `- Page layout (FOLLOW EXACTLY): ${getLayoutEn()}\n` : ""}- Dominant panel: panel ${currentDominant} — visually largest (at least 40% of the page).
 
 RULES:
-- Follow the page layout exactly: varying panel sizes, NO uniform 2x2 grid, NO thick black borders; the dominant panel is the largest and most detailed.
+- Follow the LAYOUT TEMPLATE exactly: the zones, proportions and separator lines described in the layout line (straight or diagonal as specified). NO uniform 2x2 grid; the dominant panel is the largest and most detailed.
+- Panels NEVER overlap and never run off the page: every panel sits inside its own zone, and there is ALWAYS a clean white gutter or a thin separator line between neighboring panels. Thick black borders remain forbidden.
 - Camera angles and locations change between panels — one continuous scene. Storyboard hints are literal camera commands: render them exactly, never replace a planned shot with a nicer one.
 - The neon sign "CATON" must be clearly visible in AT LEAST TWO panels.
 - Expressions escalate: confident/ironic (1) → irritated (2) → comic shock at its peak (3) → dignity restored (4); differ visibly panel to panel.
@@ -654,6 +669,7 @@ STRICT NEGATIVE:
 - NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo, (b) the neon "CATON" sign. No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words, no sound words or onomatopoeia anywhere.
 - NO photorealism anywhere: no photo textures, no realistic lighting, no camera lens effects; fur, fabric, wood, glass and light are stylized 3D render. Clarity over realism — events readable at a glance.
 - No photorealistic other animals; any other animals must be 3D Pixar style, not photoreal.
+- No overlapping or merged panels; no missing panel separation.
 - The cat must be clearly recognizable in every panel: same face, glasses, hoodie, confident dignity.`;
 }
 
@@ -699,7 +715,6 @@ generateComicBtn.addEventListener("click", async () => {
     img.addEventListener("click", select);
     if (k === 1) select(); else if (!selected) select();
     wrap.appendChild(img);
-    comicResult.appendChild(wrap);
     historyVisionLabel.style.display = "block";
     historyVision.style.display = "block";
     historyBtn.style.display = "block";
