@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.17
+// CATON Blog Wizard — app.js v3.18
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.17";
+const WIZARD_VERSION = "3.18";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -52,7 +52,7 @@ let currentIdea = "";
 let currentStoryboard = [];
 let currentLayout = "", currentDominant = 3;
 let lastComicImage = null;
-let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyGptBtn, storyboardGptBtn, historyVision, historyVisionLabel;
+let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyGptBtn, storyboardGptBtn, historyVision, historyVisionLabel, variantCountInput;
 let currentScene = { timeOfDay: "", seasonDetails: "" };
 let ideaReqSeq = 0, storyboardReqSeq = 0, frameReqSeq = 0;
 
@@ -116,6 +116,22 @@ function getPlaceRefs(maxCount) {
     if (p.keys.some(k => texts.includes(k))) picked.push(p);
   });
   return picked;
+}
+
+// ---------- Библиотека поз (v3.18): каждая поза проверена на живых прогонах 09.12.2026 ----------
+// Позы 2, 6 и 7 — горизонтальные прятки: морды нет по построению, это норма (исключение из правила двуногости).
+const POSE_LIBRARY = [
+  { ru: "кусь", en: "the cat attacks an object with a full committed BITE: jaws clamped on it, whole body pulled back against the bite with real effort, hind legs braced wide, ears pinned flat, eyes narrowed in total predatory focus, tail rigid; dead-serious attack on a completely harmless object; glasses stay on" },
+  { ru: "прячки под диваном", en: "the cat hides under the sofa: only his round hindquarters and tail stick out from under it, tail straight up like an antenna; face not visible at all; seen at a three-quarter side angle, rear never straight-on" },
+  { ru: "притворился подушкой", en: "the cat sits motionless between the sofa cushions pretending to be one of them: unnaturally still and stiff, eyes half-closed in forced innocence" },
+  { ru: "заморозка", en: "caught red-handed standing on his hind legs on the table, one paw stretched toward the forbidden thing; whole body frozen mid-motion, ears pressed back; face tries to stay composed" },
+  { ru: "коробка", en: "already settled halfway inside a cardboard box lying on its side: head and front paws inside, hind legs and tail sticking out; completely still, as if this has been his spot for hours; relaxed dignity, no climbing motion" },
+  { ru: "под ковром", en: "hiding UNDER the floor rug: the rug bulges upward with a cat-shaped lump, only hindquarters and tail stick out from under the lifted edge, tail rigid; face not visible; seen at a three-quarter side angle, rear never straight-on" },
+  { ru: "из-под шторы", en: "hides completely behind a floor-length curtain: only two front paws peek out from under the hem and the tail sticks out to the side, rigid; face not visible at all" }
+];
+function getPoseEn(name) {
+  const p = POSE_LIBRARY.find(x => x.ru === (name || "").trim().toLowerCase());
+  return p ? p.en : "";
 }
 
 // ---------- Шаг 1: версия, подсказки, превью ----------
@@ -396,8 +412,17 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - В поле "camera" пиши ракурс как прямую команду художнику: «POV изнутри коробки наружу», «снизу от пола», «впритык сквозь щель», а не «красивый ракурс».
 
 СМЕШНАЯ ПОЗА (обязательно — главный комедийный акцент страницы):
-- Ровно в ОДНОМ кадре страницы кот должен получить физически комичную позу: спрятался под диваном так, что виден только зад и хвост; распластался рядом с товаром; неловко застыл с коробкой на спине; притворился предметом. Продумай эту позу специально — делай её конкретной и смешной, это обязательная часть замысла.
-- Морда в кадре НЕ обязательна: частично видимый кот (только хвост из-под дивана, только лапы) — полноценное решение комичной позы и один из самых смешных ходов. Не бойся кадра без лица кота.
+- Ровно в ОДНОМ кадре страницы кот должен получить комичную позу ИЗ БИБЛИОТЕКИ ПОЗ (список ниже). Выбери одну и впиши её название в поле "pose" этого кадра. Не придумывай свою позу — используй проверенную:
+  1. кусь — кот с полной серьёзностью кусает предмет
+  2. прятки под диваном — виден только зад и хвост, морды нет
+  3. притворился подушкой — сидит между подушек, изображая одну из них
+  4. заморозка — пойман с лапой, тянувшейся к запретному
+  5. коробка — уже наполовину устроился в коробке и лежит тихо
+  6. под ковром — виден только зад и хвост из-под края ковра
+  7. из-под шторы — из-под шторы торчат только лапы и хвост
+- Детали позы можно уточнить через поле "action" этого кадра, но базовая поза — из списка.
+- В поле "pose" остальных кадров пиши "".
+- Морда в кадре НЕ обязательна: частично видимый кот — полноценное решение позы и один из самых смешных ходов. Позы 2, 6 и 7 — горизонтальные прятки: морды нет по построению, это норма.
 - В остальных кадрах позы обычные, но живые. Суетливая паника и клоунада по-прежнему запрещены.
 
 МЕСТО ДЕЙСТВИЯ (библиотека):
@@ -431,10 +456,10 @@ ${getEmotionGuideRu()}
   "scene": {"time_of_day": "morning|day|evening|night", "season_details": "что видно за окнами и в декоре, по-английски, без дат"},
   "layout": "краткое описание вёрстки страницы",
   "dominant_frame": 1-4,
-  "frame1": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": ""},
-  "frame2": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": ""},
-  "frame3": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "epic"},
-  "frame4": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "quiet"}
+  "frame1": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "", "pose": ""},
+  "frame2": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "", "pose": ""},
+  "frame3": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "epic", "pose": ""},
+  "frame4": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "quiet", "pose": ""}
 }
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
@@ -473,7 +498,8 @@ async function refreshStoryboard(forceGpt) {
       camera: sb[`frame${i}`]?.camera || "",
       place: sb[`frame${i}`]?.place || "",
       mood: sb[`frame${i}`]?.mood || "",
-      light: sb[`frame${i}`]?.light || ""
+      light: sb[`frame${i}`]?.light || "",
+      pose: sb[`frame${i}`]?.pose || ""
     }));
     renderStoryboard();
     approveStoryboardBtn.style.display = "block";
@@ -498,10 +524,11 @@ function renderStoryboard() {
     card.className = "storyboard-card";
     const extras = [f.camera, f.place, f.mood].filter(x => x).join(" · ");
     const lightLabel = f.light ? `<div style="color:#8e24aa;font-size:12px;margin-top:4px;">свет: ${f.light === "epic" ? "эпик" : f.light === "spotlight" ? "прожектор" : "тишина"}</div>` : "";
+    const poseLabel = f.pose ? `<div style="color:#1565c0;font-size:12px;margin-top:4px;">поза: ${f.pose}</div>` : "";
     card.innerHTML = `<div style="font-size:12px;color:#999;">Кадр ${i + 1}</div>
       <p><strong>${f.action}</strong></p>
       ${extras ? `<div style="color:#666;font-size:13px;">${extras}</div>` : ""}
-      ${lightLabel}`;
+      ${lightLabel}${poseLabel}`;
     block.appendChild(card);
 
     // Поле своего варианта — ПОД карточкой, на всю ширину
@@ -541,8 +568,8 @@ async function refreshFrame(index, customAction) {
 Идея: ${currentIdea}
 Текущая раскадровка: ${JSON.stringify(currentStoryboard)}
 
-Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры. Время суток и сезон сцены сохраняй (${currentScene.timeOfDay || "день"}). Световую пресет-сцену кадра верни как было ("${currentStoryboard[index].light || ""}"), или назначь, если это тот самый «красивый кадр»: "epic", "spotlight" или "quiet".
-Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": ""}`;
+Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры. Время суток и сезон сцены сохраняй (${currentScene.timeOfDay || "день"}). Световую пресет-сцену кадра верни как было ("${currentStoryboard[index].light || ""}"), или назначь, если это тот самый «красивый кадр»: "epic", "spotlight" или "quiet". Позу из библиотеки сохрани как было ("${currentStoryboard[index].pose || ""}"); если обновляешь именно кадр с позой — можешь выбрать другую из библиотеки.
+Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "", "pose": ""}`;
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
       messages: [{ role: "user", content: prompt }]
@@ -555,7 +582,8 @@ async function refreshFrame(index, customAction) {
       camera: f.camera || "",
       place: f.place || "",
       mood: f.mood || "",
-      light: f.light || currentStoryboard[index].light
+      light: f.light || currentStoryboard[index].light,
+      pose: f.pose !== undefined ? (f.pose || "") : (currentStoryboard[index].pose || "")
     };
     renderStoryboard();
   } catch (e) {
@@ -570,6 +598,8 @@ approveStoryboardBtn.addEventListener("click", () => {
   approveStoryboardBtn.style.display = "none";
   generateComicBtn.style.display = "block";
   document.getElementById("modelSelect").style.display = "block";
+  const vw = document.getElementById("variantWrap");
+  if (vw) vw.style.display = "flex";
 });
 
 // ---------- Генерация комикса ----------
@@ -586,6 +616,24 @@ approveStoryboardBtn.addEventListener("click", () => {
       sel.appendChild(o);
     });
   }
+  // поле количества вариантов (v3.18)
+  variantCountInput = document.createElement("input");
+  variantCountInput.type = "number";
+  variantCountInput.min = "1";
+  variantCountInput.max = "5";
+  variantCountInput.step = "1";
+  variantCountInput.value = "1";
+  variantCountInput.style.cssText = "width:70px;padding:8px;";
+  const vLabel = document.createElement("span");
+  vLabel.textContent = "Вариантов:";
+  vLabel.style.cssText = "font-size:14px;color:#666;";
+  const vWrap = document.createElement("div");
+  vWrap.id = "variantWrap";
+  vWrap.style.cssText = "display:none;align-items:center;gap:8px;margin-bottom:8px;";
+  vWrap.appendChild(vLabel);
+  vWrap.appendChild(variantCountInput);
+  generateComicBtn.parentNode.insertBefore(vWrap, generateComicBtn);
+
   // статус и ошибки генерации комикса
   comicStatus = document.createElement("div");
   comicStatus.style.cssText = "color:#777;font-size:14px;margin-top:12px;display:none;";
@@ -602,6 +650,8 @@ function buildFramesText() {
     if (f.place) parts.push(`place: ${f.place}`);
     if (f.mood) parts.push(`expression: ${f.mood}`);
     if (f.light) parts.push(`light: ${f.light}`);
+    const poseEn = getPoseEn(f.pose);
+    if (poseEn) parts.push(`pose: ${poseEn}`);
     return "- " + parts.join(", ");
   }).join("\n");
 }
@@ -627,98 +677,72 @@ dignity = half-closed eyes, chin up, arms crossed, winner's posture.`;
 }
 
 function getCatReference() {
-  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, уши торчком, очки с тонкой оправой, синее худи. Характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.
+  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, очки с тонкой оправой, синее худи. Ходит на двух лапах как человек. Характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.
 
-IDENTITY LOCK: пропорции, форма головы и морды, цвет и узор шерсти, форма глаз и ушей, очки и худи — строго по референс-фото (первое вложенное изображение). Дизайн персонажа НЕ менять. Стилизация под Pixar относится к окружению, свету и чистоте рендера, а НЕ к упрощению кота.`;
+IDENTITY LOCK: пропорции, форма головы и морды, цвет и узор шерсти, форма глаз и ушей, очки и худи — строго по референс-фото. Дизайн персонажа НЕ менять, НЕ упрощать и не мультяшить сильнее референса. Стилизация под Pixar относится к окружению, свету и чистоте рендера, а НЕ к упрощению кота.`;
 }
 
 function buildImagePrompt(placeRefs) {
   placeRefs = placeRefs || [];
-  const r = currentData.rubric;
-  const rubricPrompt = prompts[r] || "";
   const LIGHT_TEXT = {
-    epic: "the element rages AROUND the cat — lightning, snow vortex, ice crystals, a beam of light from above — while the cat stays CALM inside it; small cat vs huge element; the element is never the cat's enemy",
+    epic: "the element rages AROUND the cat — lightning, snow vortex, ice crystals, a beam of light from above — while the cat stays CALM inside it; the effect is OBVIOUS at first glance: the light dominates its panel, rim lighting outlines the cat, saturated colors; small cat vs huge element; the element is never the cat's enemy",
     spotlight: "a theatrical spotlight hits the cat — stage lighting that should NOT exist in this room; celebrity posing energy, strong contrast",
     quiet: "warm golden-hour light, soft shadows, gentle silhouette; the noise of the world has settled; peaceful epilogue energy"
   };
   const lightFrame = currentStoryboard.findIndex(f => f.light);
   const lightText = lightFrame === -1
     ? "No special light effect on this page — keep the scene lighting consistent across panels."
-    : `Panel ${lightFrame + 1} carries the ONE beautiful light effect: ${LIGHT_TEXT[currentStoryboard[lightFrame].light] || LIGHT_TEXT.epic}. The effect is BUILT INTO THE STORY, not decoration. It needs ONE large scale detail (one huge moon, one beam, one vortex) — not ten. The element or light is NEVER the cat's enemy. All other panels keep the normal scene lighting from the storyboard. If the storyboard text for this panel mentions a replaced or dark background, do it: replace THIS panel's background with a dark poster-like fill or a bare void — the light itself isolates the hero (a theatrical spotlight, a huge moon on a dark sky). Only this panel changes; all other panels keep the normal scene background.`;
+    : `Panel ${lightFrame + 1} carries the ONE beautiful light effect: ${LIGHT_TEXT[currentStoryboard[lightFrame].light] || LIGHT_TEXT.epic}. It is BUILT INTO THE STORY, not decoration, with ONE large scale detail (one huge moon, one beam, one vortex) — not ten. If the storyboard mentions a replaced or dark background for this panel, replace THIS panel's background with a dark poster-like fill or bare void — the light isolates the hero. Only this panel changes.`;
 
   const placeRefText = placeRefs.length
     ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
-    : "No place reference attached — rely on the universe setting below and keep the same house consistent across panels.";
+    : "No place reference attached — keep the same house consistent across panels.";
+  const poseFrame = currentStoryboard.findIndex(f => getPoseEn(f.pose));
+  const poseText = poseFrame === -1
+    ? "At least ONE panel shows a physically comic pose; a partially visible cat (only rear and tail, only paws) is a valid and welcome comic pose."
+    : `Panel ${poseFrame + 1} carries the comic pose — render it EXACTLY as written in that panel's "pose" hint; do not replace it with a different pose.`;
 
-  return `Comic book page, 4 panels, asymmetric editorial layout on a PURE WHITE page background with thin white gutters. 3D Pixar animation style. Vertical 3:4 aspect ratio.
+  return `Comic book page, 4 panels, asymmetric editorial layout on a PURE WHITE page background with thin white gutters. Vertical 3:4. STYLIZED 3D animation, like a frame from an animated feature film (Pixar-like render) — NOT photorealistic photography.
 
-MAIN CHARACTER (STRICT REFERENCE):
+CHARACTER (match the FIRST attached reference photo EXACTLY):
 ${getCatReference()}
 
-PLACE & WORLD:
-- Universe setting: a quiet AMERICAN SUBURB — single-family houses with front porches and chimneys, mailboxes by the sidewalk, green lawns, paved walkways, neighboring houses in sight. NO rural village, NO log cabins, NO barns. Interiors: cozy lived-in rooms of the same house (living room with a brick fireplace, kitchen, bedroom, bathroom, hallway, attic, basement) and a small suburban park.
-- ${placeRefText}
-- PLACE REFERENCE = DECOR, NOT A BACKGROUND: a place reference shows WHAT EXISTS in that location (room layout, furniture, porch, objects) — not the camera angle and not the rendering style. Render everything in the same 3D Pixar style as the cat, and shoot each panel at the camera angle from the storyboard hints. When several place references are attached, use the right one for the right panel.
-- Place references were shot in neutral daylight: repaint the season and time of day on top of them — do not copy the reference's lighting.
-- Scene time of day: ${currentScene.timeOfDay || "daytime"}. Apply it to EVERY panel — one scene, one lighting.
-- Current season: ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}. Season is BACKGROUND ONLY: show it through windows, outdoors and decor; never state or emphasize the date, the month or an approaching holiday anywhere in the image.
-- Storyboard season details: ${currentScene.seasonDetails || "choose fitting details yourself"}.
-- If the story involves a festive tree, garland or gifts: the scene happens in the evening or at night with the garland lights ON — warm, beautiful lighting. Daylight in such a scene is a mistake.
+PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with fireplace, kitchen, bedroom, bathroom, hallway, attic, basement), front yard with porch, small park. NO rural village, NO barns. ${placeRefText} A place reference shows WHAT EXISTS there (decor, furniture) — not the camera angle or the style; repaint the current season and time of day on top of it.
 
-STORY DETAILS:
-- Product shown: ${currentData.product}
-- Rubric: ${r}. Rubric prompt: ${rubricPrompt}
+SCENE: time of day — ${currentScene.timeOfDay || "daytime"} for EVERY panel, one lighting. Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Storyboard season details: ${currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+
+STORY:
+- Product shown in use, part of the story, not a showcase: ${currentData.product}
 - Idea: ${currentIdea}
 - Panels:
 ${buildFramesText()}
 ${currentLayout ? `- Page layout (FOLLOW EXACTLY): ${currentLayout}\n` : ""}- Dominant panel: panel ${currentDominant} — visually largest (at least 40% of the page).
 
-LAYOUT RULES:
-- STRICTLY follow the panel layout: varying panel sizes, asymmetric composition. NO uniform 2x2 grid. NO thick black borders — use thin white gutters between panels and a thin outer frame.
-- The dominant panel is the visually largest and most detailed.
-- Change camera angles and locations between panels; backgrounds must differ.
-- The neon sign "CATON" MUST be clearly visible in AT LEAST TWO panels (style, color and placement may vary between panels).
-- Between panels: continuous place, lighting and physics — it is one scene evolving.
-
-CHARACTER & CONSEQUENCE RULES:
-- The cat's facial expression is unique in every panel and MUST escalate along the arc: confident/ironic in panel 1, clearly irritated in panel 2, comic shock or puzzlement at its peak in panel 3 (the catastrophe is a big physical event, not a mild inconvenience), dignity restored in panel 4. Expressions must differ visibly from panel to panel. If the storyboard hints are milder than this arc, follow the arc.
-${getEmotionGuideEn()}
-- The reference photo (first attached image) defines the cat's IDENTITY: proportions, head and muzzle shape, fur color and pattern, ears, glasses and hoodie. Do NOT simplify or cartoonify the cat beyond the reference. 3D Pixar stylization applies to the environment, lighting and render finish — never to redesigning the cat. The facial expression of every panel comes from the storyboard hints and the emotion arc above.
-- In the dominant panel the facial expression may be pushed toward comic exaggeration, while the cat's posture and manners stay composed and stylish.
+RULES:
+- Follow the page layout exactly: varying panel sizes, NO uniform 2x2 grid, NO thick black borders; the dominant panel is the largest and most detailed.
+- Camera angles and locations change between panels — one continuous scene. Storyboard hints are literal camera commands: render them exactly, never replace a planned shot with a nicer one.
+- The neon sign "CATON" must be clearly visible in AT LEAST TWO panels.
+- Expressions escalate: confident/ironic (1) → irritated (2) → comic shock at its peak (3) → dignity restored (4); differ visibly panel to panel.
+- Emotion cues: confidence = chin up, calm gaze, faint smirk; irony = narrowed eyes, one brow raised; irritation = brows knit, ears slightly back; puzzlement = head tilted, brows raised, mouth open; SHOCK = ears flattened, eyes wide with small pupils, body leaning back; dignity = half-closed eyes, chin up, arms crossed, winner's posture.
 - The cat NEVER looks like a hysterical meme cat: no slobbering panic, no cartoonish clowning. Even shock must be stylish.
-- The product is part of the story, shown in use, not as a showcase.
+- Objects have rubbery cartoon physics (boxes squish, stretch, squeeze through narrow gaps); the cat himself stays SOLID and anatomically normal.
+- ${poseText}
+- Comic graphic effects (speed lines, small impact stars, sparkles, sweat drops) are welcome but sparing: highlight the key moment only.
 
-DIRECTOR MODE (STORYBOARD IS LAW):
-- Storyboard hints are literal camera and staging commands, not suggestions. "camera: POV from inside the box" means the shot is taken from inside the box looking out through the opening; "camera: top-down view" means exactly that angle.
-- Do not replace the planned shot with a "nicer" one. If the hinted angle is unusual (POV from inside an object, through a slit, worm's-eye from the floor), render it exactly.
-- Exact > pretty. Never sacrifice the planned action, angle or scale for decoration. If a hint conflicts with taste, follow the hint.
-
-RUBBER WORLD (CARTOON PHYSICS FOR OBJECTS ONLY):
-- Objects have rubbery cartoon physics: boxes, packages, furniture and products can squish, stretch, bend, bulge or squeeze through narrow gaps without breaking. This exaggeration is the main source of comic escalation.
-- The cat himself stays SOLID and anatomically normal: no squishing, stretching or rubber deformation of the cat, even when everything around deforms.
-
-COMIC POSE (KEY COMEDY ACCENT — MANDATORY):
-- At least ONE panel on the page must show the cat in a physically comic pose (hiding under furniture with only the rear and tail visible, pressed flat to the floor, awkwardly stuck with the box on his back) while his face keeps the arc emotion.
-- The comic pose does NOT have to include the cat's face: a partially visible cat (only the rear and tail sticking out from under the sofa, only paws) is a perfectly valid and highly welcome comic pose.
-- The cat stays SOLID — no rubber deformation of the cat.
-
-COMIC EFFECTS (ALLOWED AND ENCOURAGED):
-- Classic comic visual effects are welcome: speed lines, small impact stars, sparkles, glow, steam, sweat drops, motion trails.
-- Use them sparingly and with taste: effects should highlight the key moment (usually the dominant panel), not fill every panel.
-- Effects are pure graphics only.
-
-SCENE LIGHT (ONE BEAUTIFUL FRAME — IF THE STORYBOARD ASKS):
+SCENE LIGHT:
 ${lightText}
 
 STRICT NEGATIVE:
-- NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo, (b) the neon "CATON" sign. No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words, no sound words or onomatopoeia anywhere — the image tells the story without "БАМ", "ПШШ" and similar.
+- NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo, (b) the neon "CATON" sign. No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words, no sound words or onomatopoeia anywhere.
+- NO photorealism anywhere: no photo textures, no realistic lighting, no camera lens effects; fur, fabric, wood, glass and light are stylized 3D render. Clarity over realism — events readable at a glance.
 - No photorealistic other animals; any other animals must be 3D Pixar style, not photoreal.
 - The cat must be clearly recognizable in every panel: same face, glasses, hoodie, confident dignity.`;
 }
 
 generateComicBtn.addEventListener("click", async () => {
   const placeRefs = getPlaceRefs(3);
-  comicStatus.textContent = "Рисую комикс…";
+  const count = Math.min(5, Math.max(1, parseInt(variantCountInput && variantCountInput.value, 10) || 1));
+  comicStatus.textContent = count > 1 ? `Рисую комикс — вариантов: ${count}…` : "Рисую комикс…";
   comicStatus.style.display = "block";
   comicError.textContent = "";
   comicResult.innerHTML = "";
@@ -735,26 +759,52 @@ generateComicBtn.addEventListener("click", async () => {
     n: 1,
     aspect_ratio: "3:4"
   };
-  try {
-    const data = await zvenoFetch("images", body);
-    const item = data?.data?.[0];
-    const src = item?.url || (item?.b64_json ? `data:image/jpeg;base64,${item.b64_json}` : null);
-    if (!src) throw new Error("не найден URL картинки");
-    lastComicImage = src;
+  let selected = false;
+  const renderVariant = (k, src) => {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "margin-bottom:16px;";
+    if (count > 1) {
+      const label = document.createElement("div");
+      label.textContent = `Вариант ${k}`;
+      label.style.cssText = "font-size:13px;color:#666;margin-bottom:6px;";
+      wrap.appendChild(label);
+    }
     const img = document.createElement("img");
     img.src = src;
-    img.style.cssText = "width:100%;border-radius:12px;";
-    comicResult.appendChild(img);
+    img.style.cssText = "width:100%;border-radius:12px;cursor:pointer;box-sizing:border-box;border:3px solid transparent;";
+    const select = () => {
+      lastComicImage = src;
+      comicResult.querySelectorAll("img").forEach(x => x.style.borderColor = "transparent");
+      img.style.borderColor = "#4caf50";
+      selected = true;
+    };
+    img.addEventListener("click", select);
+    if (k === 1) select(); else if (!selected) select();
+    wrap.appendChild(img);
+    comicResult.appendChild(wrap);
     historyVisionLabel.style.display = "block";
     historyVision.style.display = "block";
     historyBtn.style.display = "block";
-  } catch (e) {
-    comicError.textContent = "Ошибка: " + e.message;
-  } finally {
-    generateComicBtn.disabled = false;
-    comicStatus.textContent = "";
-    comicStatus.style.display = "none";
+  };
+  const jobs = [];
+  for (let k = 1; k <= count; k++) {
+    jobs.push(
+      zvenoFetch("images", body)
+        .then(data => {
+          const item = data?.data?.[0];
+          const src = item?.url || (item?.b64_json ? `data:image/jpeg;base64,${item.b64_json}` : null);
+          if (!src) throw new Error("не найден URL картинки");
+          renderVariant(k, src);
+        })
+        .catch(e => {
+          comicError.textContent = (comicError.textContent ? comicError.textContent + " | " : "") + `Вариант ${k}: ` + e.message;
+        })
+    );
   }
+  await Promise.all(jobs);
+  generateComicBtn.disabled = false;
+  comicStatus.textContent = "";
+  comicStatus.style.display = "none";
 });
 
 // ---------- Шаг «История» ----------
@@ -773,7 +823,7 @@ generateComicBtn.addEventListener("click", async () => {
   historyBtn.textContent = "Написать историю";
   historyBtn.style.cssText = "display:none;width:100%;margin-top:16px;padding:12px;";
   historyBtn.addEventListener("click", () => generateHistory());
-  comicResult.parentNode.insertBefore(historyBtn, historyVision.nextSibling);
+  comicResult.parentNode.insertBefore(historyBtn, comicResult.nextSibling);
 
   historyStatus = document.createElement("div");
   historyStatus.style.cssText = "color:#777;font-size:14px;margin-top:8px;display:none;";
@@ -908,38 +958,4 @@ async function generateHistory(forceGpt) {
   historyBtn.style.display = "none";
   historyRefreshBtn.disabled = true;
   historyError.textContent = "";
-  historyStatus.textContent = forceGpt ? "Переписываю на GPT-5…" : "Изучаю страницу и пишу историю…";
-  historyStatus.style.display = "block";
-  try {
-    const data = await zvenoFetch("text", {
-      model: forceGpt ? STORYBOARD_MODEL : CONFIG.MODEL,
-      messages: [{
-        role: "user",
-        content: [
-          { type: "text", text: buildStoryPrompt(historyVision ? historyVision.value : "") },
-          { type: "image_url", image_url: { url: lastComicImage } }
-        ]
-      }]
-    });
-    const text = data.choices?.[0]?.message?.content?.trim();
-    if (!text) throw new Error("пустой ответ");
-    historyResult.textContent = text;
-    historyResult.style.display = "block";
-    historyRefreshBtn.style.display = "block";
-    historyGptBtn.style.display = "block";
-    historyCopyBtn.style.display = "block";
-  } catch (e) {
-    historyError.textContent = "Ошибка: " + e.message;
-  } finally {
-    historyBtn.disabled = false;
-    historyBtn.style.display = "block";
-    historyStatus.textContent = "";
-    historyStatus.style.display = "none";
-    historyRefreshBtn.disabled = false;
-  }
-}
-
-// ---------- Старт ----------
-loadData().catch(e => {
-  errorEl.textContent = "Не удалось загрузить данные: " + e.message;
-});
+  historyStatus.textContent = forceGpt ? "Переписываю на GPT-5…" : "Из
