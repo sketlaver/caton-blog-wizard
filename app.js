@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.21
+// CATON Blog Wizard — app.js v3.22
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.21";
+const WIZARD_VERSION = "3.22";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -261,7 +261,7 @@ function buildIdeaPrompt() {
 
 ФОРМУЛА: ${rubric.formula}
 
-ПРИМЕРЫ (это образец структуры и интонации; в своих идей подставляй текущий товар):
+ПРИМЕРЫ (это образец структуры и интонации; в своих идеях подставляй текущий товар):
 ${rubric.examples.map((x, i) => `${i + 1}. ${x}`).join("\n")}
 
 ЗАПРЕЩЕНО В ЭТОЙ РУБРИКЕ: ${rubric.negative}
@@ -706,6 +706,9 @@ generateComicBtn.addEventListener("click", async () => {
     const img = document.createElement("img");
     img.src = src;
     img.style.cssText = "width:100%;border-radius:12px;cursor:pointer;box-sizing:border-box;border:3px solid transparent;";
+    img.addEventListener("error", () => {
+      comicError.textContent = (comicError.textContent ? comicError.textContent + " | " : "") + `Вариант ${k}: картинка не загрузилась. Адрес, который вернул шлюз: ` + String(src).slice(0, 200);
+    });
     const select = () => {
       lastComicImage = src;
       comicResult.querySelectorAll("img").forEach(x => x.style.borderColor = "transparent");
@@ -715,6 +718,7 @@ generateComicBtn.addEventListener("click", async () => {
     img.addEventListener("click", select);
     if (k === 1) select(); else if (!selected) select();
     wrap.appendChild(img);
+    comicResult.appendChild(wrap);
     historyVisionLabel.style.display = "block";
     historyVision.style.display = "block";
     historyBtn.style.display = "block";
@@ -725,7 +729,13 @@ generateComicBtn.addEventListener("click", async () => {
       zvenoFetch("images", body)
         .then(data => {
           const item = data?.data?.[0];
-          const src = item?.url || (item?.b64_json ? `data:image/jpeg;base64,${item.b64_json}` : null);
+          let src = item?.url || (item?.b64_json ? (String(item.b64_json).startsWith("data:") ? item.b64_json : `data:image/jpeg;base64,${item.b64_json}`) : null);
+          if (src && !src.startsWith("data:")) {
+            if (src.startsWith("//")) src = "https:" + src;
+            else if (src.startsWith("/")) {
+              try { src = new URL(CONFIG.WORKER_URL).origin + src; } catch (e) { /* адрес не распознался — оставляем как есть, покажет onerror */ }
+            }
+          }
           if (!src) throw new Error("не найден URL картинки");
           renderVariant(k, src);
         })
