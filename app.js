@@ -1,9 +1,11 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.22
+// CATON Blog Wizard — app.js v3.23
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
+// v3.23: декларативные промты — художнику свобода (позы, эффекты,
+// ракурсы), cel shading ~50%, вёрстка без прямых углов (5 шаблонов)
 // ============================================================
 
-const WIZARD_VERSION = "3.22";
+const WIZARD_VERSION = "3.23";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -48,7 +50,7 @@ let currentData = { rubric: "", product: "", article: "", link: "", adlink: "", 
 let ideas = [];
 let currentIdea = "";
 let currentStoryboard = [];
-let currentLayout = "", currentDominant = 3;
+let currentLayout = "";
 let lastComicImage = null;
 let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyVision, historyVisionLabel, variantCountInput;
 let currentScene = { timeOfDay: "", seasonDetails: "" };
@@ -100,27 +102,17 @@ function getPlaceRefs(maxCount) {
   return picked;
 }
 
-// ---------- Библиотека поз (v3.18): каждая поза проверена на живых прогонах 09.12.2026 ----------
-// Позы 2, 6 и 7 — горизонтальные прятки: морды нет по построению, это норма (исключение из правила двуногости).
-const POSE_LIBRARY = [
-  { ru: "кусь", en: "the cat attacks an object with a full committed BITE: jaws clamped on it, whole body pulled back against the bite with real effort, hind legs braced wide, ears pinned flat, eyes narrowed in total predatory focus, tail rigid; dead-serious attack on a completely harmless object; glasses stay on" },
-  { ru: "прячки под диваном", en: "the cat hides under the sofa: only his round hindquarters and tail stick out from under it, tail straight up like an antenna; face not visible at all; seen at a three-quarter side angle, rear never straight-on" },
-  { ru: "притворился подушкой", en: "the cat sits motionless between the sofa cushions pretending to be one of them: unnaturally still and stiff, eyes half-closed in forced innocence" },
-  { ru: "заморозка", en: "caught red-handed standing on his hind legs on the table, one paw stretched toward the forbidden thing; whole body frozen mid-motion, ears pressed back; face tries to stay composed" },
-  { ru: "коробка", en: "already settled halfway inside a cardboard box lying on its side: head and front paws inside, hind legs and tail sticking out; completely still, as if this has been his spot for hours; relaxed dignity, no climbing motion" },
-  { ru: "под ковром", en: "hiding UNDER the floor rug: the rug bulges upward with a cat-shaped lump, only hindquarters and tail stick out from under the lifted edge, tail rigid; face not visible; seen at a three-quarter side angle, rear never straight-on" },
-  { ru: "из-под шторы", en: "hides completely behind a floor-length curtain: only two front paws peek out from under the hem and the tail sticks out to the side, rigid; face not visible at all" }
-];
-function getPoseEn(name) {
-  const p = POSE_LIBRARY.find(x => x.ru === (name || "").trim().toLowerCase());
-  return p ? p.en : "";
-}
+// ---------- Позы (v3.23): библиотека убрана ----------
+// Позы, свет и спецэффекты художник придумывает сам (см. PRINCIPLES в buildImagePrompt):
+// промт сообщает принципы, а не списки-рецепты.
 
-// ---------- Библиотека вёрстки (v3.21): шаблоны страницы, проверяются на живых прогонах ----------
+// ---------- Библиотека вёрстки (v3.23): 5 шаблонов без прямых углов, под стили комиксов ----------
 const LAYOUT_LIBRARY = [
-  { key: "CLASSIC", en: "Template CLASSIC: zone A — wide top strip across the full width (~30% of page height); zone B — middle-left, narrow vertical panel (~35% of page width); zone C — middle-right, the DOMINANT panel (~65% of width); zone D — wide bottom strip across the full width. Separator lines between panels are straight." },
-  { key: "CENTER DOMINANT", en: "Template CENTER DOMINANT: zones A and B — top row side by side (each ~50% of width, ~35% of height); zone C — center, the DOMINANT panel across the full width (~40% of height); zone D — wide bottom strip across the full width. Separator lines are straight." },
-  { key: "DIAGONAL", en: "Template DIAGONAL: zone A — wide top strip across the full width; zone B — middle-left panel; zone C — the DOMINANT panel on the right, its boundary with zone B is ONE dynamic diagonal separator line; zone D — wide bottom strip across the full width. Other separator lines are straight." }
+  { key: "DYNAMIC TILT", ru: "«ДИНАМИКА» (DYNAMIC TILT): вся страница слегка наклонена (~5–8°) вдоль одной общей наклонной оси; панели — трапеции; доминантная панель — самая крупная (~40–60% страницы).", en: "Template DYNAMIC TILT: the whole page is slightly tilted (~5-8 degrees) along one shared slanted axis; panels are trapezoids with separator lines following that axis; the DOMINANT panel is the largest (~40-60% of the page). Panels NEVER overlap each other; ALWAYS leave a visible gap of free space between panels; thin outlines around panels are fine. Objects may break out of their own panel and reach into a neighboring one (the artist decides which object and where)." },
+  { key: "DIAGONAL CASCADE", ru: "«ЛЕСЕНКА» (DIAGONAL CASCADE): 3–4 параллельных наклонных разделителя; панели идут ступенями сверху вниз; доминант — одна из ступеней, самая крупная.", en: "Template DIAGONAL CASCADE: 3-4 parallel slanted separator lines; panels form descending steps from top to bottom; the DOMINANT panel is the largest step. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." },
+  { key: "SHARDS", ru: "«ОСКОЛКИ» (SHARDS): разделители под разными непараллельными углами, как осколки стекла; доминантная панель заметно крупнее остальных.", en: "Template SHARDS: separator lines run at DIFFERENT, non-parallel angles like broken glass shards; the DOMINANT panel is noticeably larger than the others. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." },
+  { key: "ROUNDED SOFT", ru: "«МЯГКИЙ АЛЬБОМ» (ROUNDED SOFT): панели со скруглёнными мягкими краями и слегка неровными границами, без острых углов; доминант крупнее остальных; самый спокойный и уютный шаблон.", en: "Template ROUNDED SOFT: panels with soft rounded corners and slightly imperfect, gently curved borders; no sharp corners anywhere; the DOMINANT panel is larger than the rest; calm and cozy page." },
+  { key: "SPLASH PIVOT", ru: "«СПЛЭШ» (SPLASH PIVOT): одна большая наклонная доминантная панель пронизывает центр страницы по диагонали, вокруг неё три небольших кадра.", en: "Template SPLASH PIVOT: one large tilted DOMINANT panel cuts diagonally through the center of the page, surrounded by three smaller panels. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." }
 ];
 function getLayoutEn() {
   const t = LAYOUT_LIBRARY.find(x => (currentLayout || "").toUpperCase().includes(x.key));
@@ -382,7 +374,7 @@ function buildStoryboardPrompt() {
 Идея: ${currentIdea}
 ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` : ""}
 
-Ты придумываешь ЗАМЫСЕЛ страницы. Своими решениями: композиция, ракурсы, места действия, вёрстка панелей.
+Ты придумываешь ЗАМЫСЕЛ страницы: ЧТО происходит в каждом кадре, ГДЕ это происходит и КАК кадры выложены на страницу. Ракурсы камеры, позы, свет и спецэффекты — не твоя забота: художник выберет их сам.
 
 КОНТЕКСТ СЦЕНЫ (табличка — заполни и держи на всю страницу):
 - Сейчас ${monthName} (${season}). Учитывай контекст месяца по смыслу: декабрь и январь — новогоднее время (ёлки, подарки, украшения уместны), июнь — лето и так далее.
@@ -400,39 +392,21 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - Товар встроен в события, а не показан как витрина.
 - Не используй слово «быт» и однокоренные.
 
-РАКУРСЫ (смелость разрешена, но дозирована):
-- Максимум ОДИН смелый ракурс на всю страницу: POV изнутри предмета (взгляд изнутри коробки наружу), сквозь щель, снизу (worm's-eye), от пола, вид сверху. Эталон удачи — «POV изнутри коробки». POV — приём, а не привычка: не в каждом кадре и не в каждом посте.
-- В остальных кадрах — обычные ракурсы (общий, средний, крупный план).
-- В поле "camera" пиши ракурс как прямую команду художнику: «POV изнутри коробки наружу», «снизу от пола», «впритык сквозь щель», а не «красивый ракурс».
-
-СМЕШНАЯ ПОЗА (главный комедийный акцент страницы — но не любой ценой):
-- В ОДНОМ кадре страницы кот должен получить комичную позу ИЗ БИБЛИОТЕКИ ПОЗ (список ниже) — ЕСЛИ она естественно служит сюжету. Впишешь её название в поле "pose" этого кадра. Не придумывай свою позу — используй проверенную:
-  1. кусь — кот с полной серьёзностью кусает предмет
-  2. прятки под диваном — виден только зад и хвост, морды нет
-  3. притворился подушкой — сидит между подушек, изображая одну из них
-  4. заморозка — пойман с лапой, тянувшейся к запретному
-  5. коробка — уже наполовину устроился в коробке и лежит тихо
-  6. под ковром — виден только зад и хвост из-под края ковра
-  7. из-под шторы — из-под шторы торчат только лапы и хвост
-- ПОЗА — ДВИГАТЕЛЬ ДЕЙСТВИЯ, а не вставка. Эталон: ветер сносит кота — и он вцепился зубами в ветку дерева, чтобы не унесло; поза здесь и есть суть катастрофы кадра. Если поза требует ПЕРЕДЕЛАТЬ действие кадра под себя (а не вырастает из него) — это неправильная поза для этой раскадровки.
-- Если НИ одна поза не ложится на сюжет естественно — оставь "pose": "" во всех кадрах: страница без библиотечной позы лучше страницы с натянутой.
-- Детали позы можно уточнить через поле "action" этого кадра, но базовая поза — из списка.
-- В поле "pose" остальных кадров пиши "".
-- Морда в кадре НЕ обязательна: частично видимый кот — полноценное решение позы и один из самых смешных ходов. Позы 2, 6 и 7 — горизонтальные прятки: морды нет по построению, это норма.
-- В остальных кадрах позы обычные, но живые. Суетливая паника и клоунада по-прежнему запрещены.
+РАКУРСЫ, ПОЗЫ И СПЕЦЭФФЕКТЫ — НА УСМОТРЕНИЕ ХУДОЖНИКА:
+- Ты описываешь только ЧТО происходит в кадре (поле "action"), ГДЕ (поле "place") и эмоцию кота (поле "mood"). Ракурс, поза, свет и спецэффекты — решение художника: он выберет их сам.
+- Действие описывай физически изобразимо и живо: не «кот напуган», а «кот вцепился зубами в ствол, его несёт к потолку». Стихию или эффект упоминай в action только если это само событие кадра («столб пара из увлажнителя», «волна пены»), а не как указание по рисованию.
 
 МЕСТО ДЕЙСТВИЯ (библиотека):
 - Выбирай место из списка: двор (у дома), гостиная, кухня, спальня, ванная, прихожая, чердак, подвал, парк.
 - Место можно менять между кадрами, если этого требует история (дом ↔ двор ↔ парк) — но логично, без телепортаций внутри одной сцены.
 - В поле "place" пиши название из списка, а детали локации — через запятую (пример: "двор, крыльцо, зима").
 
-ВЁРСТКА (выбери РОВНО ОДИН шаблон и распредели кадры по зонам):
-- Шаблон «КЛАССИКА»: зона A — верхняя широкая полоса во всю ширину (~30% высоты страницы); зона B — середина слева, узкая вертикальная (~35% ширины); зона C — середина справа, ДОМИНАНТ (~65% ширины); зона D — нижняя широкая полоса во всю ширину. Границы — прямые.
-- Шаблон «ДОМИНАНТА В ЦЕНТРЕ»: зона A — верх слева и зона B — верх справа, рядышком (каждая ~50% ширины, ~35% высоты); зона C — центр, ДОМИНАНТ во всю ширину (~40% высоты); зона D — нижняя полоса во всю ширину. Границы — прямые.
-- Шаблон «ДИАГОНАЛЬ»: зона A — верхняя широкая полоса во всю ширину; зона B — середина слева; зона C — ДОМИНАНТ справа, граница между зонами B и C — одна динамичная НАКЛОННАЯ (диагональная) линия разделения; зона D — нижняя широкая полоса. Остальные границы — прямые.
-- Кульминационный кадр ставь в ДОМИНАНТНУЮ зону (не меньше 40% площади страницы). Финальный кадр — всегда отдельная полноценная панель, не вставка в углу.
-- Панели НЕ перекрываются и НЕ выходят за края страницы: каждая занимает свою зону, между соседними всегда видимый разделитель — чистая белая щель или тонкая линия.
-- В поле "layout" пиши НА АНГЛИЙСКОМ: имя шаблона (CLASSIC / CENTER DOMINANT / DIAGONAL) и раскладку кадров, пример: "CLASSIC: panel 1 — zone A; panel 2 — zone B; panel 3 — zone C (dominant); panel 4 — zone D".
+ВЁРСТКА (выбери РОВНО ОДИН шаблон и распредели кадры):
+${LAYOUT_LIBRARY.map(t => `- Шаблон ${t.ru}`).join("\n")}
+- Кульминационный кадр — в доминантную панель шаблона. Финальный кадр — всегда отдельная полноценная панель, не вставка в углу.
+- Границы панелей — живые, как на комикс-странице: НИКАКИХ строго прямых (90-градусных) линий. Наклоняй, скругляй, делай слегка неровными — по духу выбранного шаблона.
+- Панели НЕ перекрывают друг друга и не выходят за края страницы: между соседними всегда немного свободного места — белая щель; тонкая окантовка кадра допустима, толстая жирная — нет.
+- В поле "layout" пиши НА АНГЛИЙСКОМ: имя шаблона (DYNAMIC TILT / DIAGONAL CASCADE / SHARDS / ROUNDED SOFT / SPLASH PIVOT) и раскладку кадров, пример: "SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom".
 
 ЭМОЦИИ КОТА:
 - Выражение морды уникально в каждом кадре и идёт ПО ДУГЕ истории: уверенный или ироничный в начале, раздражённый или недовольный при проблеме, недоумевающий или шокированный в катастрофе, восстанавливающий достоинство в финале.
@@ -440,25 +414,14 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 ${getEmotionGuideRu()}
 - В поле "mood" пиши ярлык из словаря плюс короткую физическую примету, пример: "ШОК: уши прижаты, зрачки сжаты, корпус откинулся".
 
-СВЕТОВАЯ ПРЕСЕТ-СЦЕНА (эффект «красивого кадра»):
-- Ровно в ОДНОМ кадре страницы появляется световой/стихийный эффект — «кадр-открытка», встроенный в сюжет. Пресет на выбор:
-  ЭПИК — стихия или сила бушует вокруг кота: молнии, вихрь снега, ледяные кристаллы, луч света сверху. Кот спокоен внутри стихии; контраст «маленький кот — огромная стихия».
-  ПРОЖЕКТОР — театральный прожектор или сценический свет, которого в комнате быть не должно: пафосная подача бытового, позёрство.
-  ТИШИНА — тёплый закатный или вечерний свет, мягкие тени, силуэт: суета мира улеглась. Идеален для финала.
-- Правила: эффект должен быть МОТИВИРОВАН сюжетом (стихия — от товара или происшествия кадра; прожектор — кто-то включил; тишина — после катастрофы). Стихия НЕ враг: кот либо внутри неё, либо игнорирует её, либо наблюдает. ОДНА яркая деталь масштаба (одна огромная луна, один луч, один вихрь) — не каша из десяти молний. Остальным кадрам — обычный свет сцены (см. контекст сцены).
-- ВОЗМОЖНОСТЬ (не правило): в кадре с эффектом фон можно ПОЛНОСТЬЮ ЗАМЕНИТЬ — вместо комнаты или двора оставить тёмную заливку или пустую сцену, из которой свет и выделяет героя (сценический прожектор, огромная луна на тёмном небе). Применяй, только если это делает кадр сильнее и не ломает сюжет; если заменяешь — допиши в поле "camera" или "action" этого кадра, что фон заменён (пример: «прожектор, фон — тёмная заливка»). Кадры без эффекта не трогай.
-- Естественные слоты: ЭПИК — катастрофа (кадр 3); ТИШИНА или ПРОЖЕКТОР — финал (кадр 4). Решение за тобой, если сюжет требует иначе.
-- В поле "light" пиши: "epic", "spotlight" или "quiet"; в кадрах без эффекта — "".
-
 Верни СТРОГО JSON без markdown:
 {
   "scene": {"time_of_day": "morning|day|evening|night", "season_details": "что видно за окнами и в декоре, по-английски, без дат"},
-  "layout": "краткое описание вёрстки страницы",
-  "dominant_frame": 1-4,
-  "frame1": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "", "pose": ""},
-  "frame2": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "", "pose": ""},
-  "frame3": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "epic", "pose": ""},
-  "frame4": {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "quiet", "pose": ""}
+  "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладка кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
+  "frame1": {"action": "...", "place": "...", "mood": "..."},
+  "frame2": {"action": "...", "place": "...", "mood": "..."},
+  "frame3": {"action": "...", "place": "...", "mood": "..."},
+  "frame4": {"action": "...", "place": "...", "mood": "..."}
 }
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
@@ -481,16 +444,12 @@ async function refreshStoryboard() {
     const sb = JSON.parse(raw);
     if (seq !== storyboardReqSeq) return;
     currentLayout = sb.layout || "";
-    currentDominant = Number(sb.dominant_frame) || 3;
     currentScene.timeOfDay = sb.scene?.time_of_day || "";
     currentScene.seasonDetails = sb.scene?.season_details || "";
     currentStoryboard = [1, 2, 3, 4].map(i => ({
       action: sb[`frame${i}`]?.action || "",
-      camera: sb[`frame${i}`]?.camera || "",
       place: sb[`frame${i}`]?.place || "",
-      mood: sb[`frame${i}`]?.mood || "",
-      light: sb[`frame${i}`]?.light || "",
-      pose: sb[`frame${i}`]?.pose || ""
+      mood: sb[`frame${i}`]?.mood || ""
     }));
     renderStoryboard();
     approveStoryboardBtn.style.display = "block";
@@ -513,13 +472,10 @@ function renderStoryboard() {
 
     const card = document.createElement("div");
     card.className = "storyboard-card";
-    const extras = [f.camera, f.place, f.mood].filter(x => x).join(" · ");
-    const lightLabel = f.light ? `<div style="color:#8e24aa;font-size:12px;margin-top:4px;">свет: ${f.light === "epic" ? "эпик" : f.light === "spotlight" ? "прожектор" : "тишина"}</div>` : "";
-    const poseLabel = f.pose ? `<div style="color:#1565c0;font-size:12px;margin-top:4px;">поза: ${f.pose}</div>` : "";
+    const extras = [f.place, f.mood].filter(x => x).join(" · ");
     card.innerHTML = `<div style="font-size:12px;color:#999;">Кадр ${i + 1}</div>
       <p><strong>${f.action}</strong></p>
-      ${extras ? `<div style="color:#666;font-size:13px;">${extras}</div>` : ""}
-      ${lightLabel}${poseLabel}`;
+      ${extras ? `<div style="color:#666;font-size:13px;">${extras}</div>` : ""}`;
     block.appendChild(card);
 
     storyboardEl.appendChild(block);
@@ -578,12 +534,8 @@ approveStoryboardBtn.addEventListener("click", () => {
 function buildFramesText() {
   return currentStoryboard.map((f, i) => {
     const parts = [`frame ${i + 1}: ${f.action}`];
-    if (f.camera) parts.push(`camera: ${f.camera}`);
     if (f.place) parts.push(`place: ${f.place}`);
     if (f.mood) parts.push(`expression: ${f.mood}`);
-    if (f.light) parts.push(`light: ${f.light}`);
-    const poseEn = getPoseEn(f.pose);
-    if (poseEn) parts.push(`pose: ${poseEn}`);
     return "- " + parts.join(", ");
   }).join("\n");
 }
@@ -611,30 +563,16 @@ dignity = half-closed eyes, chin up, arms crossed, winner's posture.`;
 function getCatReference() {
   return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, очки с тонкой оправой, синее худи. Ходит на двух лапах как человек. Характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.
 
-IDENTITY LOCK: пропорции, форма головы и морды, цвет и узор шерсти, форма глаз и ушей, очки и худи — строго по референс-фото. Дизайн персонажа НЕ менять, НЕ упрощать и не мультяшить сильнее референса. Стилизация под Pixar относится к окружению, свету и чистоте рендера, а НЕ к упрощению кота.`;
+IDENTITY LOCK: пропорции, форма головы и морды, цвет и узор шерсти, форма глаз и ушей, очки и худи — строго по референс-фото. Дизайн персонажа НЕ менять, НЕ упрощать и не мультяшить сильнее референса. Cel shading относится и к коту: чистые контуры, упрощённые текстуры, мягкие тени в 3–5 тонов — при неизменном дизайне персонажа.`;
 }
 
 function buildImagePrompt(placeRefs) {
   placeRefs = placeRefs || [];
-  const LIGHT_TEXT = {
-    epic: "the element rages AROUND the cat — lightning, snow vortex, ice crystals, a beam of light from above — while the cat stays CALM inside it; the effect is OBVIOUS at first glance: the light dominates its panel, rim lighting outlines the cat, saturated colors; small cat vs huge element; the element is never the cat's enemy",
-    spotlight: "a theatrical spotlight hits the cat — stage lighting that should NOT exist in this room; celebrity posing energy, strong contrast",
-    quiet: "warm golden-hour light, soft shadows, gentle silhouette; the noise of the world has settled; peaceful epilogue energy"
-  };
-  const lightFrame = currentStoryboard.findIndex(f => f.light);
-  const lightText = lightFrame === -1
-    ? "No special light effect on this page — keep the scene lighting consistent across panels."
-    : `Panel ${lightFrame + 1} carries the ONE beautiful light effect: ${LIGHT_TEXT[currentStoryboard[lightFrame].light] || LIGHT_TEXT.epic}. It is BUILT INTO THE STORY, not decoration, with ONE large scale detail (one huge moon, one beam, one vortex) — not ten. Render the effect as FLAT 2D comic-book graphics layered on top of the 3D scene — clean bold shapes, poster colors, hard edges, like a hand-drawn sticker on a 3D render; the cat himself stays FULLY 3D with volume and soft shading. If the storyboard mentions a replaced or dark background for this panel, replace THIS panel's background with a dark poster-like fill or bare void — the light isolates the hero. Only this panel changes.`;
-
   const placeRefText = placeRefs.length
     ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
     : "No place reference attached — keep the same house consistent across panels.";
-  const poseFrame = currentStoryboard.findIndex(f => getPoseEn(f.pose));
-  const poseText = poseFrame === -1
-    ? "At least ONE panel shows a physically comic pose; a partially visible cat (only rear and tail, only paws) is a valid and welcome comic pose."
-    : `Panel ${poseFrame + 1} carries the comic pose — render it EXACTLY as written in that panel's "pose" hint; do not replace it with a different pose.`;
 
-  return `Comic book page, 4 panels, asymmetric editorial layout on a PURE WHITE page background with thin white gutters. Vertical 3:4. STYLIZED 3D animation, like a frame from an animated feature film (Pixar-like render) — NOT photorealistic photography.
+  return `Comic book page, FOUR panels on a PURE WHITE page with visible gutters between panels. Vertical 3:4. Cel-shaded comic style at about HALF strength: clean outlines around characters and objects, simplified textures, soft shadows in 3–5 tones, a light sense of volume — NOT a heavy 3D render, NOT photorealistic photography.
 
 CHARACTER (match the FIRST attached reference photo EXACTLY):
 ${getCatReference()}
@@ -646,29 +584,24 @@ SCENE: time of day — ${currentScene.timeOfDay || "daytime"} for EVERY panel, o
 STORY:
 - Product shown in use, part of the story, not a showcase: ${currentData.product}
 - Idea: ${currentIdea}
-- Panels:
+- What happens in each panel:
 ${buildFramesText()}
-${currentLayout ? `- Page layout (FOLLOW EXACTLY): ${getLayoutEn()}\n` : ""}- Dominant panel: panel ${currentDominant} — visually largest (at least 40% of the page).
-
-RULES:
-- Follow the LAYOUT TEMPLATE exactly: the zones, proportions and separator lines described in the layout line (straight or diagonal as specified). NO uniform 2x2 grid; the dominant panel is the largest and most detailed.
-- Panels NEVER overlap and never run off the page: every panel sits inside its own zone, and there is ALWAYS a clean white gutter or a thin separator line between neighboring panels. Thick black borders remain forbidden.
-- Camera angles and locations change between panels — one continuous scene. Storyboard hints are literal camera commands: render them exactly, never replace a planned shot with a nicer one.
+${currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
+PRINCIPLES (use them as you see fit — the execution is yours):
+- The cat's POSE drives the story, never the other way around: a pose only makes sense if it grows out of what is happening in the panel.
+- You MAY use VERY STRONG graphic effects — light bursts, energy, speed lines, sparkles, dramatic glow — whenever the story calls for them; no need for restraint if the moment deserves it.
+- The camera angle of every panel is YOUR choice: vary the views so the page reads like a comic.
+- Objects may break out of their own panel and reach into a neighboring one — classic comic-book energy; YOU decide which object and where. The panels themselves never overlap, and there is ALWAYS a visible gap of free space between panels; a thin outline around panels is fine, a thick heavy border is not.
 - The neon sign "CATON" must be clearly visible in AT LEAST TWO panels.
-- Expressions escalate: confident/ironic (1) → irritated (2) → comic shock at its peak (3) → dignity restored (4); differ visibly panel to panel.
-- Emotion cues: confidence = chin up, calm gaze, faint smirk; irony = narrowed eyes, one brow raised; irritation = brows knit, ears slightly back; puzzlement = head tilted, brows raised, mouth open; SHOCK = ears flattened, eyes wide with small pupils, body leaning back; dignity = half-closed eyes, chin up, arms crossed, winner's posture.
+- Emotions follow the story arc: confident/ironic at the start, irritated when the problem grows, comic shock at its peak, dignity restored at the end — visibly different panel to panel.
+${getEmotionGuideEn()}
 - The cat NEVER looks like a hysterical meme cat: no slobbering panic, no cartoonish clowning. Even shock must be stylish.
 - Objects have rubbery cartoon physics (boxes squish, stretch, squeeze through narrow gaps); the cat himself stays SOLID and anatomically normal.
-- ${poseText}
-- Comic graphic effects (speed lines, small impact stars, sparkles, sweat drops) are welcome but sparing: highlight the key moment only.
-
-SCENE LIGHT:
-${lightText}
 
 STRICT NEGATIVE:
 - NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo, (b) the neon "CATON" sign. No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words, no sound words or onomatopoeia anywhere.
-- NO photorealism anywhere: no photo textures, no realistic lighting, no camera lens effects; fur, fabric, wood, glass and light are stylized 3D render. Clarity over realism — events readable at a glance.
-- No photorealistic other animals; any other animals must be 3D Pixar style, not photoreal.
+- NO photorealism: no photo textures, no realistic camera lens effects; everything stays cel-shaded with soft volume. Clarity over realism — events readable at a glance.
+- No photorealistic other animals; any other animals must be stylized the same way, not photoreal.
 - No overlapping or merged panels; no missing panel separation.
 - The cat must be clearly recognizable in every panel: same face, glasses, hoodie, confident dignity.`;
 }
@@ -816,8 +749,7 @@ function buildStoryPrompt(userVision) {
   const r = currentData.rubric;
   const rubricPrompt = prompts[r] || "";
   const storyboardText = currentStoryboard.map((f, i) => {
-    const extras = [f.camera, f.place, f.mood, f.light ? `свет: ${f.light}` : ""]
-      .filter(x => x).join(", ");
+    const extras = [f.place, f.mood].filter(x => x).join(", ");
     return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
   }).join("\n");
 
