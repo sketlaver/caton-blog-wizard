@@ -1,9 +1,9 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.18
+// CATON Blog Wizard — app.js v3.19
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
 // ============================================================
 
-const WIZARD_VERSION = "3.18";
+const WIZARD_VERSION = "3.19";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -15,7 +15,6 @@ const step1 = document.getElementById("step-1");
 const step2 = document.getElementById("step-2");
 const step3 = document.getElementById("step-3");
 const rubricSelect = document.getElementById("rubric");
-const hintText = document.getElementById("hint-text");
 const productInput = document.getElementById("product");
 const articleInput = document.getElementById("article");
 const linkInput = document.getElementById("link");
@@ -44,7 +43,6 @@ const generateComicBtn = document.getElementById("generateComicBtn");
 const comicResult = document.getElementById("comicResult");
 const backToIdeasBtn = document.getElementById("backToIdeasBtn");
 
-let products = {};
 let prompts = {};
 let currentData = { rubric: "", product: "", article: "", link: "", adlink: "", productImageBase64: "" };
 let ideas = [];
@@ -52,9 +50,9 @@ let currentIdea = "";
 let currentStoryboard = [];
 let currentLayout = "", currentDominant = 3;
 let lastComicImage = null;
-let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyGptBtn, storyboardGptBtn, historyVision, historyVisionLabel, variantCountInput;
+let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyVision, historyVisionLabel, variantCountInput;
 let currentScene = { timeOfDay: "", seasonDetails: "" };
-let ideaReqSeq = 0, storyboardReqSeq = 0, frameReqSeq = 0;
+let ideaReqSeq = 0, storyboardReqSeq = 0;
 
 // ---------- Запросы через прокси ----------
 async function zvenoFetch(endpoint, body) {
@@ -72,26 +70,10 @@ async function zvenoFetch(endpoint, body) {
 
 // ---------- Загрузка данных ----------
 async function loadData() {
-  const [p, pr] = await Promise.all([
-    fetch("products.json").then(r => r.json()),
-    fetch("prompts.json").then(r => r.json())
-  ]);
-  products = p;
-  prompts = pr;
-  updateHint();
+  prompts = await fetch("prompts.json").then(r => r.json());
 }
 
-function updateHint() {
-  if (!products || !Object.keys(products).length) return;
-  const month = String(new Date().getMonth() + 1);
-  const byMonth = products[month] || products[Object.keys(products)[0]];
-  const rubric = rubricSelect.value;
-  hintText.textContent = byMonth && byMonth[rubric] ? byMonth[rubric] : "Подсказки для этой рубрики нет — ищи по смыслу рубрики.";
-}
-rubricSelect.addEventListener("change", updateHint);
-
-// ---------- Модели (v3.14): по умолчанию ВСЁ — flash; GPT-5 только по красным кнопкам ----------
-const STORYBOARD_MODEL = "openai/gpt-5"; // «тяжёлая артиллерия» — вызывается только красными кнопками
+// ---------- Модели (v3.19): всё на flash, GPT-5 и красные кнопки удалены ----------
 const SEASON_EN = { "зима": "winter", "весна": "spring", "лето": "summer", "осень": "autumn" };
 
 // ---------- Библиотека мест (референсы) ----------
@@ -464,25 +446,17 @@ ${getEmotionGuideRu()}
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
 
-genStoryboardBtn.addEventListener("click", () => refreshStoryboard(false));
+genStoryboardBtn.addEventListener("click", refreshStoryboard);
 
-(function injectStoryboardGptBtn() {
-  storyboardGptBtn = document.createElement("button");
-  storyboardGptBtn.textContent = "Пересобрать на GPT-5";
-  storyboardGptBtn.style.cssText = "display:block;width:100%;margin-top:8px;padding:12px;background:#c62828;color:#fff;border:none;";
-  storyboardGptBtn.addEventListener("click", () => refreshStoryboard(true));
-  genStoryboardBtn.parentNode.insertBefore(storyboardGptBtn, genStoryboardBtn.nextSibling);
-})();
-
-async function refreshStoryboard(forceGpt) {
+async function refreshStoryboard() {
   const seq = ++storyboardReqSeq;
   storyboardError.textContent = "";
   storyboardEl.innerHTML = "";
-  storyboardStatus.textContent = forceGpt ? "Пересобираю на GPT-5…" : "Составляю раскадровку…";
+  storyboardStatus.textContent = "Составляю раскадровку…";
   genStoryboardBtn.disabled = true;
   try {
     const data = await zvenoFetch("text", {
-      model: forceGpt ? STORYBOARD_MODEL : CONFIG.MODEL,
+      model: CONFIG.MODEL,
       messages: [{ role: "user", content: buildStoryboardPrompt() }]
     });
     let raw = data.choices?.[0]?.message?.content || "";
@@ -531,67 +505,8 @@ function renderStoryboard() {
       ${lightLabel}${poseLabel}`;
     block.appendChild(card);
 
-    // Поле своего варианта — ПОД карточкой, на всю ширину
-    const editor = document.createElement("div");
-    editor.style.cssText = "width:100%;margin-top:10px;box-sizing:border-box;";
-    const input = document.createElement("input");
-    input.type = "text";
-    input.placeholder = "Свой вариант кадра…";
-    input.style.cssText = "width:100%;box-sizing:border-box;padding:10px;";
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:8px;margin-top:8px;";
-    const btn = document.createElement("button");
-    btn.textContent = `Обновить кадр ${i + 1}`;
-    btn.addEventListener("click", () => refreshFrame(i, input.value));
-    row.appendChild(btn);
-    editor.appendChild(input);
-    editor.appendChild(row);
-    block.appendChild(editor);
-
     storyboardEl.appendChild(block);
   });
-}
-
-async function refreshFrame(index, customAction) {
-  const seq = ++frameReqSeq;
-  storyboardError.textContent = "";
-  storyboardStatus.textContent = "Обновляю кадр…";
-  try {
-    if (customAction && customAction.trim()) currentStoryboard[index].action = customAction.trim();
-    const r = currentData.rubric;
-    const rubricPrompt = prompts[r] || "";
-    const prompt = `Обнови раскадровку комикса CATON. Придумай СВЕЖИЙ вариант для кадра ${index + 1} (полностью новая сцена, не перефраз).
-
-Рубрика: ${r}
-Промт рубрики: ${rubricPrompt}
-Товар: ${currentData.product}
-Идея: ${currentIdea}
-Текущая раскадровка: ${JSON.stringify(currentStoryboard)}
-
-Обнови ТОЛЬКО кадр ${index + 1}: новое действие, ракурс, место, эмоция по дуге истории (уверенность → раздражение → недоумение → катастрофа → достоинство). Не меняй остальные кадры. Время суток и сезон сцены сохраняй (${currentScene.timeOfDay || "день"}). Световую пресет-сцену кадра верни как было ("${currentStoryboard[index].light || ""}"), или назначь, если это тот самый «красивый кадр»: "epic", "spotlight" или "quiet". Позу из библиотеки сохрани как было ("${currentStoryboard[index].pose || ""}"); если обновляешь именно кадр с позой — можешь выбрать другую из библиотеки.
-Верни СТРОГО JSON: {"action": "...", "camera": "...", "place": "...", "mood": "...", "light": "", "pose": ""}`;
-    const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
-      messages: [{ role: "user", content: prompt }]
-    });
-    let raw = (data.choices?.[0]?.message?.content || "").replace(/```json|```/g, "").trim();
-    const f = JSON.parse(raw);
-    if (seq !== frameReqSeq) return;
-    currentStoryboard[index] = {
-      action: f.action || currentStoryboard[index].action,
-      camera: f.camera || "",
-      place: f.place || "",
-      mood: f.mood || "",
-      light: f.light || currentStoryboard[index].light,
-      pose: f.pose !== undefined ? (f.pose || "") : (currentStoryboard[index].pose || "")
-    };
-    renderStoryboard();
-  } catch (e) {
-    if (seq !== frameReqSeq) return;
-    storyboardError.textContent = "Ошибка: " + e.message;
-  } finally {
-    if (seq === frameReqSeq) storyboardStatus.textContent = "";
-  }
 }
 
 approveStoryboardBtn.addEventListener("click", () => {
@@ -822,7 +737,7 @@ generateComicBtn.addEventListener("click", async () => {
   historyBtn = document.createElement("button");
   historyBtn.textContent = "Написать историю";
   historyBtn.style.cssText = "display:none;width:100%;margin-top:16px;padding:12px;";
-  historyBtn.addEventListener("click", () => generateHistory());
+  historyBtn.addEventListener("click", generateHistory);
   comicResult.parentNode.insertBefore(historyBtn, comicResult.nextSibling);
 
   historyStatus = document.createElement("div");
@@ -840,14 +755,8 @@ generateComicBtn.addEventListener("click", async () => {
   historyRefreshBtn = document.createElement("button");
   historyRefreshBtn.textContent = "Обновить историю";
   historyRefreshBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;";
-  historyRefreshBtn.addEventListener("click", () => generateHistory(false));
+  historyRefreshBtn.addEventListener("click", generateHistory);
   comicResult.parentNode.insertBefore(historyRefreshBtn, historyResult.nextSibling);
-
-  historyGptBtn = document.createElement("button");
-  historyGptBtn.textContent = "Переписать на GPT-5";
-  historyGptBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;background:#c62828;color:#fff;border:none;";
-  historyGptBtn.addEventListener("click", () => generateHistory(true));
-  comicResult.parentNode.insertBefore(historyGptBtn, historyRefreshBtn.nextSibling);
 
   historyCopyBtn = document.createElement("button");
   historyCopyBtn.textContent = "Копировать историю";
@@ -897,7 +806,7 @@ ${userVision.trim()}
 ${currentScene.timeOfDay ? `Сцена: ${currentScene.timeOfDay}${currentScene.seasonDetails ? `, ${currentScene.seasonDetails}` : ""}\n` : ""}${storyboardText}
 ${visionText}
 Рубрика: ${r}
-Промт рубрики: ${rubricPrompt}
+Промт рубники: ${rubricPrompt}
 Товар: ${currentData.product}
 Идея: ${currentIdea}
 
@@ -949,7 +858,7 @@ ${visionText}
 Выдай только текст поста, без пояснений и без кавычек.`;
 }
 
-async function generateHistory(forceGpt) {
+async function generateHistory() {
   if (!lastComicImage) {
     historyError.textContent = "Сначала сгенерируйте страницу комикса.";
     return;
@@ -958,4 +867,37 @@ async function generateHistory(forceGpt) {
   historyBtn.style.display = "none";
   historyRefreshBtn.disabled = true;
   historyError.textContent = "";
-  historyStatus.textContent = forceGpt ? "Переписываю на GPT-5…" : "Из
+  historyStatus.textContent = "Изучаю страницу и пишу историю…";
+  historyStatus.style.display = "block";
+  try {
+    const data = await zvenoFetch("text", {
+      model: CONFIG.MODEL,
+      messages: [{
+        role: "user",
+        content: [
+          { type: "text", text: buildStoryPrompt(historyVision ? historyVision.value : "") },
+          { type: "image_url", image_url: { url: lastComicImage } }
+        ]
+      }]
+    });
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new Error("пустой ответ");
+    historyResult.textContent = text;
+    historyResult.style.display = "block";
+    historyRefreshBtn.style.display = "block";
+    historyCopyBtn.style.display = "block";
+  } catch (e) {
+    historyError.textContent = "Ошибка: " + e.message;
+  } finally {
+    historyBtn.disabled = false;
+    historyBtn.style.display = "block";
+    historyStatus.textContent = "";
+    historyStatus.style.display = "none";
+    historyRefreshBtn.disabled = false;
+  }
+}
+
+// ---------- Старт ----------
+loadData().catch(e => {
+  errorEl.textContent = "Не удалось загрузить данные: " + e.message;
+});
