@@ -1,6 +1,11 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.33
+// CATON Blog Wizard — app.js v3.34
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
+// v3.34: видимая помеха (закон силы) — позитивная команда вместо застревания;
+// спец-эффекты по рубрикам: след первичен, звук маленький и на русском;
+// реакции-значки только в пике; достойный проигрыш (кадр 4) и поражение
+// в идеях (примерно наравне с победой, не квота); переводчик не переводит
+// русские надписи, а помечает их художнику
 // v3.33: референс стиля (style_ref.png в референсах и STYLE REFERENCE
 // в промте художника: копируй стиль, не содержимое); усиленный
 // cel shading для Pro — мягкие объёмы как у Lite + запреты глянца,
@@ -36,7 +41,7 @@
 // товара, поза: ходит всегда на двух лапах, сидит по-кошачьи может
 // ============================================================
 
-const WIZARD_VERSION = "3.33";
+const WIZARD_VERSION = "3.34";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -311,6 +316,7 @@ ${rubric.examples.map((x, i) => `${i + 1}. ${x}`).join("\n")}
 ПРАВИЛА ФОРМЫ:
 - Все 5 идей держатся одной формулы рубрики — различаются сценами, местами и свойствами товара.
 - Пять идей = пять РАЗНЫХ котячих сценариев: разные места, разные инстинкты, разные повороты. Не пять вариаций одной картинки.
+- ФИНАЛЫ: пусть среди идей встречаются и победы, и поражения кота — примерно наравне, но это не квота: главный критерий — классный сюжет. Поражение — заслуженное (кот сам оплошал, сам уклонялся, сам полез не туда) и образное (на кота надели шапку, кот ушёл жить в коробку) — без катастрофы и жалости.
 - Одна идея = одно предложение, до 20 слов. В нём есть: действие кота, обстоятельство и поворот.
 - Товар называется полным именем в каждой идее.
 - Каждой идее предшествует ЗАГОЛОВОК: 2–4 слова, ироничный, как заголовок записи из дневника кота, без спойлера панча.
@@ -470,11 +476,13 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - Дуга эмоций по кадрам: кадр 1 — уверенность или ирония; кадр 2 — трение: раздражение (внешняя сила) / недоумение (странность товара) / напряжение (срыв плана) / раздражение на себя (собственная оплошность) / азарт (чрезмерность товара); кадр 3 — пик: шок (внешнее событие) / констатация (странность) / азарт-срыв (срыв плана) / шок-неловкость (обнаружен) / шок-катастрофа (чрезмерность); кадр 4 — достоинство восстановлено: как диктует рубрика — добыча, позёрство с абсурдным оправданием или спокойное принятие невозможного. Ярлыки, которых нет в словаре эмоций (напряжение, азарт, констатация, шок-неловкость, шок-катастрофа), — описательные, физически изобразимы; остальные — по словарю.
 - Самый яркий кадр — кадр 3 за счёт СОБЫТИЯ в сцене, а не за счёт морды кота: он занят делом, не играет на публику.
 - ЭТАЛОН МЕХАНИКИ (пример типа «добыча» — товар унесён внешней силой, кот вернул его себе). Это ОДИН ИЗ ТИПОВ ИСТОРИИ, НЕ НОРМА: что происходит в каждом кадре, диктуют идея и рубрика.
+- ВИДИМАЯ ПОМЕХА (закон силы): помеха в кадре 2 — это видимая сила или видимый результат, который глаз считывает мгновенно. Не описывай невидимые состояния («ствол заклинило», «не пролезает», «застряло») — показывай то, что видно: кот давит или тянет с физическим напряжением (натянутые лапы, вытаращенные глаза), а у помехи есть видимый след — трещины в насте, полосы скольжения на полу, снопы снега, разлетающиеся предметы.
+- СПЕЦ-ЭФФЕКТЫ (язык комиксов): в кадрах помехи и пика — видимый след помехи и звуковая надпись: маленькая, аккуратная, НА РУССКОМ ЯЗЫКЕ, в кавычках («ХРУСТЬ», «СКРИП», «БАЦ»). Один звук на кадр; впиши его в описание кадра вместе с тем, где он стоит и что нарисовано рядом. Реакции кота значками («?!», «Оо», «#$%@») — только в кадре пика и только если рубрика позволяет панику (в «Домашних аномалиях» кот констатирует — только «?» и «Оо»). В кадре 4 (достоинство) — никаких надписей и эффектов: тишина после шума — пуант. Формулы эффектов: «Против стихии» — линии ветра, «ВЖУХ», «ПШШ»; «Миссия бытовой важности» — «ХРУСТЬ» с трещинами, «СКРИП» с полосами скольжения, «БАМ» в пике; «Избыточная мощность» — «ВЖЖЖ», вихри, разлетающиеся вещи; «Сохраняя лицо» — «БАМ» с разлетающимися деталями, «#$%@» только в пике.
 - ОБЩАЯ ФОРМА (слоты заполняет идея и рубрика):
 - кадр 1: инициатор события диктует идея — что-то случилось с котом (аномалия, оплошность), кот затронул товар (добыча, чрезмерность) или затеял план (миссия). По умолчанию кадр 1 — действие: кот уже в деле с товаром. «Кот увидел товар» — исключение, а не дефолт: только если идея прямо начинается с этого и это единственное действие кадра 1; иначе кадр 1 — момент, когда кот уже в деле.
 - кадр 2: помеха уже видна;
 - кадр 3: пик в полную силу — одно сильное физическое действие; яркость несёт событие, не морда кота;
-- кадр 4: достоинство восстановлено — как диктует рубрика: добыча, позёрство с абсурдным оправданием или спокойное принятие невозможного.
+- кадр 4: достоинство восстановлено — как диктует рубрика: добыча, позёрство с абсурдным оправданием, спокойное принятие невозможного или достойный проигрыш — кот сам оплошал и сдался с гордым видом (на кота надели шапку, кот ушёл жить в коробку). Проигрыш — это образ (шапка на коте, кот в коробке), а не жалость.
 - ФОРМУЛА ЭТАЛОНА действует для всех рубрик: пик = одно сильное физическое действие; смена фона — ОК; товар встроен в события всех кадров, а не показан как витрина; одна эмоция на кадр; одна главная деталь пика.
 - Если роли другие, переход 2→3 строится по той же логике: в кадре 2 помеха уже видна, в кадре 3 она срабатывает в полную силу.
 - НИТЬ ЛОГИКИ: кадры связаны причинной нитью — что произошло → что из этого вышло → что кот с этим сделал → чем это кончилось. Кадры — не изолированные сцены, а одна история. Если между кадрами нет связи «причина → следствие» — переделай раскадровку. Конкретные роли (кто желает, кто мешает, чем всё кончается) диктуют идея и рубрика, не эта формула.
@@ -700,6 +708,8 @@ ${buildFramesText(T)}
 ${currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
 PRINCIPLES:
 - SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
+- COMIC EFFECTS: when the storyboard shows a visual trace of the obstacle (cracks in the snow crust, skid marks on the floor, snow spray, flying debris, a glow around a suddenly appeared product) — draw it FIRST: the trace carries the obstacle. Add small, neat Russian sound captions (for example: «ХРУСТЬ», «БАЦ», «ВЖУХ») near the physical impact — small lettering, never half of the picture; the trace is primary, the caption is secondary. Cat's symbolic reactions («?!», «Оо», «#$%@») — only in the peak panel, exactly as the storyboard says. In the final panel — no effects, no captions: silence is the punchline.
+- DEFEAT ENDING: if the storyboard says the cat accepts defeat, draw him accepting the situation with a proud, calm face (e.g., sitting inside the box, wearing the hat). No sadness, no tears, no pity — it must look like the cat's own choice.
 - Panel 1 sets the scene; panel 2 grows the friction; panel 3 is THE PEAK — the biggest moment; panel 4 is the happy, dignified ending.
 - The neon sign "CATON" is visible in at least two panels.
 - Emotions change visibly from panel to panel, following the storyboard.
@@ -708,7 +718,7 @@ ${getEmotionGuideEn()}
 - Objects have rubbery cartoon physics (boxes squish, stretch, squeeze through narrow gaps); the cat himself stays SOLID and anatomically normal.
 
 STRICT NEGATIVE:
-- NO text except: (a) inscriptions that really exist on the product photo — the product body carries ONLY those, never the CATON brand, (b) the neon "CATON" sign.
+- NO text except: (a) inscriptions that really exist on the product photo — the product body carries ONLY those, never the CATON brand, (b) the neon "CATON" sign, (c) small Russian sound captions and symbol reactions written in the storyboard (e.g. «ХРУСТЬ», «?!») — draw them exactly as written.
 - NO photorealism; no overlapping or merged panels.
 - The cat stays recognizable (same face, glasses, hoodie); his emotions follow the storyboard.`;
 }
@@ -737,7 +747,7 @@ async function translateToEn() {
   const pieces = collectRuPieces();
   if (!pieces.length) return null;
   const list = pieces.map((p, i) => `${i + 1}. ${p.text}`).join("\n");
-  const prompt = "Translate each numbered line to English. Translate word-for-word: do NOT add details, do NOT change the meaning, do NOT shorten. Reply with a numbered list, one number per line, no explanations.\n\n" + list;
+  const prompt = "Translate each numbered line to English. Translate word-for-word: do NOT add details, do NOT change the meaning, do NOT shorten. EXCEPT: sound words and captions in quotes (for example «ХРУСТЬ», «БАЦ») and symbol reactions («?!», «Оо», «#$%@») are NOT translated — keep them in Russian exactly as written and mark them in the English line as: Russian caption: «БАЦ». Reply with a numbered list, one number per line, no explanations.\n\n" + list;
   const data = await zvenoFetch("text", {
     model: CONFIG.MODEL,
     messages: [{ role: "user", content: [{ type: "text", text: prompt }] }]
