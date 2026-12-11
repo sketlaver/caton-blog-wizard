@@ -1,13 +1,13 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.24
+// CATON Blog Wizard — app.js v3.25
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
-// v3.24: переработка идей (заголовок + микросцена, источники юмора,
-// кот в центре), примеры на разных товарах, кульминация кадра 3
-// по рубрикам, стиль по модели (Lite мягче / Pro плосче),
-// «причина пика видима», запреты «не клоун» — конкретика
+// v3.25: дифференциация кадров (1 установка → 2 нарастание →
+// 3 пик → 4 эпилог), правило движения (у кота одно состояние в
+// кадре, динамику несут спецэффекты), запрет CATON на корпусе
+// товара, поза: ходит всегда на двух лапах, сидит по-кошачьи может
 // ============================================================
 
-const WIZARD_VERSION = "3.24";
+const WIZARD_VERSION = "3.25";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -437,6 +437,7 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - Образ пика должен быть ФИЗИЧЕСКИ ИЗОБРАЗИМ: кто-то кого-то несёт, тянет, толкает, накрывает, засыпает — приложенная сила и видимый результат. Условная метафора без приложения сил (пример НЕправильного: «шапка раздулась парусом и тянет кота вверх») — не образ, а загадка для художника: он нарисует вместо неё ближайшую знакомую метель.
 - ПРИЧИНА ПИКА ВИДИМА В КАДРЕ: в кадре 3 читается действие, которое запустило пик (что зацепилось, что рвануло, что сработало) — не только результат.
 - Причина пика — физическая механика ситуации: товар, физика мира, помехи сезона, собственная физика кота. Никакого намеренного дурачества на публику.
+- ПРАВИЛО ДВИЖЕНИЯ (на каждый кадр): у кота в кадре РОВНО ОДНО состояние и одна поза. Другие объекты живут своей жизнью: товар или предмет может уже лететь, уже сработать, уже измениться в том же кадре. Динамику передавай комикс-спецэффектами (линии скорости, дуги движения, разлетающийся снег), а не второй позой кота.
 - Товар встроен в события, а не показан как витрина.
 - Не используй слово «быт» и однокоренные.
 
@@ -469,7 +470,7 @@ ${getEmotionGuideRu()}
 Верни СТРОГО JSON без markdown:
 {
   "scene": {"time_of_day": "morning|day|evening|night", "season_details": "что видно за окнами и в декоре, по-английски, без дат"},
-  "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладка кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
+  "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладку кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
   "frame1": {"action": "...", "place": "...", "mood": "..."},
   "frame2": {"action": "...", "place": "...", "mood": "..."},
   "frame3": {"action": "...", "place": "...", "mood": "..."},
@@ -613,7 +614,7 @@ dignity = half-closed eyes, chin up, arms crossed, winner's posture.`;
 }
 
 function getCatReference() {
-  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, очки с тонкой оправой, синее худи. Ходит на двух лапах как человек. Характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.
+  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, очки с тонкой оправой, синее худи. Ходит всегда на двух лапах как человек; присесть или сидеть по-кошачьи может, когда сцена того требует. Характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.
 
 IDENTITY LOCK: пропорции, форма головы и морды, цвет и узор шерсти, форма глаз и ушей, очки и худи — строго по референс-фото. Дизайн персонажа НЕ менять, НЕ упрощать и не мультяшить сильнее референса. Cel shading относится и к коту: чистые контуры, упрощённые текстуры, мягкие тени в 3–5 тонов — при неизменном дизайне персонажа.`;
 }
@@ -643,9 +644,11 @@ STORY:
 - Idea: ${currentIdea}
 - What happens in each panel:
 ${buildFramesText()}
+- Panel roles: panel 1 establishes the world and the product; panel 2 lets the friction grow; panel 3 is THE PEAK — maximum visual tension with the cause visible; panel 4 is the dignity epilogue.
 ${currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
 PRINCIPLES (use them as you see fit — the execution is yours):
 - The cat's POSE drives the story, never the other way around: a pose only makes sense if it grows out of what is happening in the panel.
+- Each character has exactly ONE pose and ONE state per panel: if motion needs emphasis, comic effects carry it (speed lines, arcs of motion, snow spray, flying debris) — never a second pose or a second instance of the same character.
 - The CAUSE of the peak moment must be visible in the panel: the action that triggered it reads in the scene — not just the aftermath.
 - You MAY use VERY STRONG graphic effects — light bursts, energy, speed lines, sparkles, dramatic glow — whenever the story calls for them; no need for restraint if the moment deserves it.
 - The camera angle of every panel is YOUR choice: vary the views so the page reads like a comic.
@@ -657,7 +660,7 @@ ${getEmotionGuideEn()}
 - Objects have rubbery cartoon physics (boxes squish, stretch, squeeze through narrow gaps); the cat himself stays SOLID and anatomically normal.
 
 STRICT NEGATIVE:
-- NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo, (b) the neon "CATON" sign. No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words, no sound words or onomatopoeia anywhere.
+- NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo — the product body carries ONLY those, never the CATON brand, (b) the neon "CATON" sign. No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words, no sound words or onomatopoeia anywhere.
 - NO photorealism: no photo textures, no realistic camera lens effects; everything stays cel-shaded with soft volume. Clarity over realism — events readable at a glance.
 - No photorealistic other animals; any other animals must be stylized the same way, not photoreal.
 - No overlapping or merged panels; no missing panel separation.
@@ -709,7 +712,6 @@ generateComicBtn.addEventListener("click", async () => {
     img.addEventListener("click", select);
     if (k === 1) select(); else if (!selected) select();
     wrap.appendChild(img);
-    comicResult.appendChild(wrap);
     historyVisionLabel.style.display = "block";
     historyVision.style.display = "block";
     historyBtn.style.display = "block";
