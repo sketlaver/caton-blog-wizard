@@ -1,6 +1,10 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.32
+// CATON Blog Wizard — app.js v3.33
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
+// v3.33: референс стиля (style_ref.png в референсах и STYLE REFERENCE
+// в промте художника: копируй стиль, не содержимое); усиленный
+// cel shading для Pro — мягкие объёмы как у Lite + запреты глянца,
+// стеклянных отражений и фотореалистичных текстур
 // v3.32: язык действия «как ребёнку» — художнику только понятные
 // простые движения; мега-правило — художнику только английский
 // (описание кота переведено, кадры/идея/товар переводит дипсик
@@ -32,7 +36,7 @@
 // товара, поза: ходит всегда на двух лапах, сидит по-кошачьи может
 // ============================================================
 
-const WIZARD_VERSION = "3.32";
+const WIZARD_VERSION = "3.33";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -108,6 +112,7 @@ const SEASON_EN = { "зима": "winter", "весна": "spring", "лето": "s
 
 // ---------- Библиотека мест (референсы) ----------
 const PLACES_BASE = "https://sketlaver.github.io/caton-blog-wizard/places/";
+const STYLE_REF_URL = "https://sketlaver.github.io/caton-blog-wizard/style_ref.png";
 const PLACE_REFS = [
   { name: "yard", label: "front yard and porch of the cat's house (American suburb)", keys: ["двор", "двери", "двер", "крыльцо", "порог", "дымоход", "почтов", "крыш", "газон", "тротуар", "улица", "палисадник"] },
   { name: "living_room", label: "living room with a fireplace", keys: ["гостиная", "гостиной", "гостиную", "камин", "диван", "телевизор"] },
@@ -669,10 +674,12 @@ function buildImagePrompt(placeRefs, modelId, T) {
     ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
     : "No place reference attached — keep the same house consistent across panels.";
 
+  const styleRefText = `Reference ${placeRefs.length + 3} = the STYLE reference: match this art style EXACTLY — cel shading, clean outlines, flat color areas, soft light. Copy the art style only, never the content: the scene, the cat and the objects come from the storyboard, not from the reference picture.`;
+
   const isLite = (modelId || "").toLowerCase().includes("lite");
   const styleLine = isLite
     ? "Cel-shaded comic style with SOFT volume: clean outlines, gentle shading, subtle shadows — keep a sense of roundness and depth in faces, fur and objects; do NOT flatten the image into hard flat fills."
-    : "Flat cel-shaded comic style: bold clean outlines, flat color areas, minimal shading — deliberately graphic and poster-like; NOT a heavy 3D render, NOT photorealistic photography.";
+    : "Cel-shaded comic style with SOFT volume: bold clean outlines, gentle shading, subtle shadows — keep a sense of roundness and depth in faces, fur and objects; do NOT flatten the image into hard flat fills. NO glossy highlights, NO glass reflections, NO photorealistic textures — keep the cartoon poster look at all times.";
 
   return `Comic book page, FOUR panels on a PURE WHITE page with visible gutters between panels. Vertical 3:4. ${styleLine}
 
@@ -680,6 +687,8 @@ CHARACTER (match the FIRST attached reference photo EXACTLY):
 ${getCatReference()}
 
 PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with fireplace, kitchen, bedroom, bathroom, hallway, attic, basement), front yard with porch, small park. NO rural village, NO barns. ${placeRefText} A place reference shows WHAT EXISTS there (decor, furniture) — not the camera angle or the style; repaint the current season and time of day on top of it.
+
+STYLE REFERENCE: ${styleRefText}
 
 SCENE: time of day — ${T.timeOfDay || currentScene.timeOfDay || "daytime"} for EVERY panel, one lighting. Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
 
@@ -761,7 +770,8 @@ generateComicBtn.addEventListener("click", async () => {
     input_references: [
       { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
       { image_url: currentData.productImageBase64 },
-      ...placeRefs.map(p => ({ image_url: PLACES_BASE + p.name + ".jpeg" }))
+      ...placeRefs.map(p => ({ image_url: PLACES_BASE + p.name + ".jpeg" })),
+      { image_url: STYLE_REF_URL }
     ],
     n: 1,
     aspect_ratio: "3:4"
