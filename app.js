@@ -1,13 +1,15 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.25
+// CATON Blog Wizard — app.js v3.26
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
+// v3.26: диагностика — если адрес картинки не найден, в ошибку
+// попадает фрагмент ответа шлюза (первые 300 символов)
 // v3.25: дифференциация кадров (1 установка → 2 нарастание →
 // 3 пик → 4 эпилог), правило движения (у кота одно состояние в
 // кадре, динамику несут спецэффекты), запрет CATON на корпусе
 // товара, поза: ходит всегда на двух лапах, сидит по-кошачьи может
 // ============================================================
 
-const WIZARD_VERSION = "3.25";
+const WIZARD_VERSION = "3.26";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -470,7 +472,7 @@ ${getEmotionGuideRu()}
 Верни СТРОГО JSON без markdown:
 {
   "scene": {"time_of_day": "morning|day|evening|night", "season_details": "что видно за окнами и в декоре, по-английски, без дат"},
-  "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладку кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
+  "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладка кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
   "frame1": {"action": "...", "place": "...", "mood": "..."},
   "frame2": {"action": "...", "place": "...", "mood": "..."},
   "frame3": {"action": "...", "place": "...", "mood": "..."},
@@ -712,6 +714,7 @@ generateComicBtn.addEventListener("click", async () => {
     img.addEventListener("click", select);
     if (k === 1) select(); else if (!selected) select();
     wrap.appendChild(img);
+    comicResult.appendChild(wrap);
     historyVisionLabel.style.display = "block";
     historyVision.style.display = "block";
     historyBtn.style.display = "block";
@@ -729,7 +732,7 @@ generateComicBtn.addEventListener("click", async () => {
               try { src = new URL(CONFIG.WORKER_URL).origin + src; } catch (e) { /* адрес не распознался — оставляем как есть, покажет onerror */ }
             }
           }
-          if (!src) throw new Error("не найден URL картинки");
+          if (!src) throw new Error("не найден URL картинки. Ответ шлюза: " + JSON.stringify(data).slice(0, 300));
           renderVariant(k, src);
         })
         .catch(e => {
