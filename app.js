@@ -1,6 +1,8 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.26
+// CATON Blog Wizard — app.js v3.27
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
+// v3.27: ПРОСТОТА — свобода художника (позы и динамика на его
+// вкус), одно простое действие в кадре, промт художника сжат
 // v3.26: диагностика — если адрес картинки не найден, в ошибку
 // попадает фрагмент ответа шлюза (первые 300 символов)
 // v3.25: дифференциация кадров (1 установка → 2 нарастание →
@@ -9,7 +11,7 @@
 // товара, поза: ходит всегда на двух лапах, сидит по-кошачьи может
 // ============================================================
 
-const WIZARD_VERSION = "3.26";
+const WIZARD_VERSION = "3.27";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -439,7 +441,7 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - Образ пика должен быть ФИЗИЧЕСКИ ИЗОБРАЗИМ: кто-то кого-то несёт, тянет, толкает, накрывает, засыпает — приложенная сила и видимый результат. Условная метафора без приложения сил (пример НЕправильного: «шапка раздулась парусом и тянет кота вверх») — не образ, а загадка для художника: он нарисует вместо неё ближайшую знакомую метель.
 - ПРИЧИНА ПИКА ВИДИМА В КАДРЕ: в кадре 3 читается действие, которое запустило пик (что зацепилось, что рвануло, что сработало) — не только результат.
 - Причина пика — физическая механика ситуации: товар, физика мира, помехи сезона, собственная физика кота. Никакого намеренного дурачества на публику.
-- ПРАВИЛО ДВИЖЕНИЯ (на каждый кадр): у кота в кадре РОВНО ОДНО состояние и одна поза. Другие объекты живут своей жизнью: товар или предмет может уже лететь, уже сработать, уже измениться в том же кадре. Динамику передавай комикс-спецэффектами (линии скорости, дуги движения, разлетающийся снег), а не второй позой кота.
+- ПРОСТОТА КАДРА: в каждом кадре ОДНО простое действие — и не более. Описывай кадр одной строкой: «кот делает X» или «с елью случилось Z». Без цепочек причин и без нескольких событий в одном кадре. Позы, ракурсы, динамику и спецэффекты не указывай — художник выберет их сам.
 - Товар встроен в события, а не показан как витрина.
 - Не используй слово «быт» и однокоренные.
 
@@ -646,27 +648,20 @@ STORY:
 - Idea: ${currentIdea}
 - What happens in each panel:
 ${buildFramesText()}
-- Panel roles: panel 1 establishes the world and the product; panel 2 lets the friction grow; panel 3 is THE PEAK — maximum visual tension with the cause visible; panel 4 is the dignity epilogue.
 ${currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
-PRINCIPLES (use them as you see fit — the execution is yours):
-- The cat's POSE drives the story, never the other way around: a pose only makes sense if it grows out of what is happening in the panel.
-- Each character has exactly ONE pose and ONE state per panel: if motion needs emphasis, comic effects carry it (speed lines, arcs of motion, snow spray, flying debris) — never a second pose or a second instance of the same character.
-- The CAUSE of the peak moment must be visible in the panel: the action that triggered it reads in the scene — not just the aftermath.
-- You MAY use VERY STRONG graphic effects — light bursts, energy, speed lines, sparkles, dramatic glow — whenever the story calls for them; no need for restraint if the moment deserves it.
-- The camera angle of every panel is YOUR choice: vary the views so the page reads like a comic.
-- Objects may break out of their own panel and reach into a neighboring one — classic comic-book energy; YOU decide which object and where. The panels themselves never overlap, and there is ALWAYS a visible gap of free space between panels; a thin outline around panels is fine, a thick heavy border is not.
-- The neon sign "CATON" must be clearly visible in AT LEAST TWO panels.
-- Emotions follow the story arc: confident/ironic at the start, irritated when the problem grows, comic shock at its peak, dignity restored at the end — visibly different panel to panel.
+PRINCIPLES:
+- SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
+- Panel 1 sets the scene; panel 2 grows the friction; panel 3 is THE PEAK — the biggest moment; panel 4 is the happy, dignified ending.
+- The neon sign "CATON" is visible in at least two panels.
+- Emotions change visibly from panel to panel, following the storyboard.
 ${getEmotionGuideEn()}
 - The cat may look SILLY and endearing — instincts, stubbornness and physics betray him constantly; that is his nature. Forbidden: frantic panic, grimacing, clowning for an audience. The cat never knows he is funny. Even shock stays composed.
 - Objects have rubbery cartoon physics (boxes squish, stretch, squeeze through narrow gaps); the cat himself stays SOLID and anatomically normal.
 
 STRICT NEGATIVE:
-- NO text of any kind EXCEPT: (a) inscriptions that actually exist on the product photo — the product body carries ONLY those, never the CATON brand, (b) the neon "CATON" sign. No numbers on panels, no captions, no speech bubbles, no labels, no watermarks, no invented words, no sound words or onomatopoeia anywhere.
-- NO photorealism: no photo textures, no realistic camera lens effects; everything stays cel-shaded with soft volume. Clarity over realism — events readable at a glance.
-- No photorealistic other animals; any other animals must be stylized the same way, not photoreal.
-- No overlapping or merged panels; no missing panel separation.
-- The cat must be clearly recognizable in every panel: same face, glasses, hoodie, confident dignity.`;
+- NO text except: (a) inscriptions that really exist on the product photo — the product body carries ONLY those, never the CATON brand, (b) the neon "CATON" sign.
+- NO photorealism; no overlapping or merged panels.
+- The cat stays recognizable (same face, glasses, hoodie); his emotions follow the storyboard.`;
 }
 
 generateComicBtn.addEventListener("click", async () => {
