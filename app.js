@@ -1,6 +1,10 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.31
+// CATON Blog Wizard — app.js v3.32
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
+// v3.32: язык действия «как ребёнку» — художнику только понятные
+// простые движения; мега-правило — художнику только английский
+// (описание кота переведено, кадры/идея/товар переводит дипсик
+// при каждой генерации)
 // v3.31: встроенный приоритет — слот-эталон вместо скелета;
 // дуга с пятью типами помехи; «достоинство» синхронизировано в
 // четырёх местах (включая английский словарь); «шапка» убрана
@@ -28,7 +32,7 @@
 // товара, поза: ходит всегда на двух лапах, сидит по-кошачьи может
 // ============================================================
 
-const WIZARD_VERSION = "3.31";
+const WIZARD_VERSION = "3.32";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -473,6 +477,7 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - ПРИЧИНА ПИКА ВИДИМА В КАДРЕ: в кадре 3 читается действие, которое запустило пик (что зацепилось, что рвануло, что сработало) — не только результат.
 - Причина пика — физическая механика ситуации: товар, физика мира, помехи сезона, собственная физика кота. Никакого намеренного дурачества на публику.
 - ПРОСТОТА КАДРА: в каждом кадре ОДНО простое действие — и не более. Описывай кадр одной строкой: «кот делает X» или «с елью случилось Z». «И» запрещён между последовательными действиями: «прыгнул и ветки сомкнулись» — два события, выбери одно. Причина и следствие одного события — не два события: если вторая часть объясняет первую (что потянуло, что сработало, что зацепилось), это один образ, а не склейка. Позы, ракурсы, динамику и спецэффекты не указывай — художник выберет их сам.
+- ЯЗЫК ДЕЙСТВИЯ: художник рисует ровно то, что сказано — пиши ему как ребёнку. Каждое действие — одно простое движение, которое художник сразу представит: «кот несёт ель к двери», «кот держит коробку», «кот прижимает игрушку к груди». Не описывай процессы («волочёт по полу», «протащить», «заклинило») — художник их не нарисует: замени простым действием с тем же смыслом.
 - Товар встроен в события, а не показан как витрина.
 - Не используй слово «быт» и однокоренные.
 
@@ -619,11 +624,14 @@ approveStoryboardBtn.addEventListener("click", () => {
   generateComicBtn.parentNode.insertBefore(comicError, comicStatus.nextSibling);
 })();
 
-function buildFramesText() {
+function buildFramesText(T) {
+  T = T || {}; // v3.32: английские версии кадров (переводит дипсик)
   return currentStoryboard.map((f, i) => {
-    const parts = [`frame ${i + 1}: ${f.action}`];
-    if (f.place) parts.push(`place: ${f.place}`);
-    if (f.mood) parts.push(`expression: ${f.mood}`);
+    const parts = [`frame ${i + 1}: ${T[`f${i}_action`] || f.action}`];
+    const place = T[`f${i}_place`] || f.place;
+    if (place) parts.push(`place: ${place}`);
+    const mood = T[`f${i}_mood`] || f.mood;
+    if (mood) parts.push(`expression: ${mood}`);
     return "- " + parts.join(", ");
   }).join("\n");
 }
@@ -649,13 +657,14 @@ dignity = half-closed eyes, chin up, arms crossed — dignity restored: as the r
 }
 
 function getCatReference() {
-  return `Рыжий кот CATON: круглая голова, большие янтарные глаза, маленький чёрный нос, крупные белые усы, очки с тонкой оправой, синее худи. Ходит всегда на двух лапах как человек; присесть или сидеть по-кошачьи может, когда сцена того требует. Характер: невозмутимый интеллектуал, джентльмен, которого предаёт физика. По умолчанию спокойное лицо с лёгкой иронией; выражение каждого кадра диктует раскадровка — стиль остаётся собранным, мимика меняется по дуге.
+  return `Orange tabby cat CATON: round head, large amber eyes, small black nose, prominent white whiskers, thin-framed glasses, dark blue hoodie. He always walks upright on two legs like a human; he may crouch or sit cat-style only when the scene requires it. Character: an unflappable intellectual, a gentleman betrayed by physics. His default face is calm with a light touch of irony; the storyboard dictates the expression of each panel — the demeanor stays composed, the facial expression follows the emotional arc.
 
-IDENTITY LOCK: пропорции, форма головы и морды, цвет и узор шерсти, форма глаз и ушей, очки и худи — строго по референс-фото. Дизайн персонажа НЕ менять, НЕ упрощать и не мультяшить сильнее референса. Cel shading относится и к коту: чистые контуры, упрощённые текстуры, мягкие тени в 3–5 тонов — при неизменном дизайне персонажа.`;
+IDENTITY LOCK: proportions, head and muzzle shape, fur color and pattern, eye and ear shape, glasses and hoodie — strictly per the FIRST reference photo. Do NOT change, simplify or over-cartoon the character design beyond the reference. Cel shading applies to the cat too: clean outlines, simplified textures, soft 3–5 tone shading — with the character design unchanged.`;
 }
 
-function buildImagePrompt(placeRefs, modelId) {
+function buildImagePrompt(placeRefs, modelId, T) {
   placeRefs = placeRefs || [];
+  T = T || {}; // v3.32: английские версии идеи, товара и кадров (переводит дипсик)
   const placeRefText = placeRefs.length
     ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
     : "No place reference attached — keep the same house consistent across panels.";
@@ -672,13 +681,13 @@ ${getCatReference()}
 
 PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with fireplace, kitchen, bedroom, bathroom, hallway, attic, basement), front yard with porch, small park. NO rural village, NO barns. ${placeRefText} A place reference shows WHAT EXISTS there (decor, furniture) — not the camera angle or the style; repaint the current season and time of day on top of it.
 
-SCENE: time of day — ${currentScene.timeOfDay || "daytime"} for EVERY panel, one lighting. Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Storyboard season details: ${currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+SCENE: time of day — ${T.timeOfDay || currentScene.timeOfDay || "daytime"} for EVERY panel, one lighting. Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
 
 STORY:
-- Product shown in use, part of the story, not a showcase: ${currentData.product}
-- Idea: ${currentIdea}
+- Product shown in use, part of the story, not a showcase: ${T.product || currentData.product}
+- Idea: ${T.idea || currentIdea}
 - What happens in each panel:
-${buildFramesText()}
+${buildFramesText(T)}
 ${currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
 PRINCIPLES:
 - SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
@@ -695,8 +704,50 @@ STRICT NEGATIVE:
 - The cat stays recognizable (same face, glasses, hoodie); his emotions follow the storyboard.`;
 }
 
+// ---------- Перевод для художника (v3.32): художнику уходит только английский ----------
+function collectRuPieces() {
+  const pieces = [
+    { key: "idea", text: currentIdea },
+    { key: "product", text: currentData.product },
+    { key: "timeOfDay", text: currentScene.timeOfDay },
+    { key: "seasonDetails", text: currentScene.seasonDetails }
+  ].filter(p => p.text);
+  currentStoryboard.forEach((f, i) => {
+    if (f.action) pieces.push({ key: `f${i}_action`, text: f.action });
+    if (f.place) pieces.push({ key: `f${i}_place`, text: f.place });
+    if (f.mood) pieces.push({ key: `f${i}_mood`, text: f.mood });
+  });
+  return pieces;
+}
+
+// Переводит всё, что уходит в промт художника, на английский.
+// Переводит дипсик (CONFIG.MODEL) — дёшево и при каждой генерации.
+// Дословно, без добавлений: простота кадров сохраняется.
+// Если перевод не удался — художнику уходят русские кадры (Seedream их понимает).
+async function translateToEn() {
+  const pieces = collectRuPieces();
+  if (!pieces.length) return null;
+  const list = pieces.map((p, i) => `${i + 1}. ${p.text}`).join("\n");
+  const prompt = "Translate each numbered line to English. Translate word-for-word: do NOT add details, do NOT change the meaning, do NOT shorten. Reply with a numbered list, one number per line, no explanations.\n\n" + list;
+  const data = await zvenoFetch("text", {
+    model: CONFIG.MODEL,
+    messages: [{ role: "user", content: [{ type: "text", text: prompt }] }]
+  });
+  const text = data.choices?.[0]?.message?.content || "";
+  const map = {};
+  String(text).split("\n").forEach(line => {
+    const m = String(line).trim().match(/^(\d+)[.)]\s*(.+)$/);
+    if (m) map[parseInt(m[1], 10) - 1] = m[2];
+  });
+  const T = {};
+  pieces.forEach((p, i) => { if (map[i]) T[p.key] = map[i]; });
+  return Object.keys(T).length ? T : null;
+}
+
 generateComicBtn.addEventListener("click", async () => {
   const placeRefs = getPlaceRefs(3);
+  let T = null;
+  try { T = await translateToEn(); } catch (e) { /* перевод не удался — художнику уходят русские кадры */ }
   const count = Math.min(5, Math.max(1, parseInt(variantCountInput && variantCountInput.value, 10) || 1));
   comicStatus.textContent = count > 1 ? `Рисую комикс — вариантов: ${count}…` : "Рисую комикс…";
   comicStatus.style.display = "block";
@@ -706,7 +757,7 @@ generateComicBtn.addEventListener("click", async () => {
   const model = document.getElementById("modelSelect").value;
   const body = {
     model,
-    prompt: buildImagePrompt(placeRefs, model),
+    prompt: buildImagePrompt(placeRefs, model, T),
     input_references: [
       { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
       { image_url: currentData.productImageBase64 },
