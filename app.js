@@ -1,6 +1,10 @@
 // ============================================================
-// CATON Blog Wizard — app.js v3.35
+// CATON Blog Wizard — app.js v3.36
 // Шаги: 1 Товар → 2 Идеи → 3 Раскадровка → Комикс → История
+// v3.36: вектор движения (действие в процессе, не статика); живой фон
+// (сдвиг предметов, приближение крупнее; в финале фон фиксируется);
+// DYNAMIC MOVEMENT художнику (mid-action, фон едет, финал неподвижен);
+// лок стиля: референс даёт только язык отрисовки, позу и ракурс не копировать
 // v3.35: сцена и преемственность — раскадровщик пишет художнику режиссёрский
 // бриф (сцена одной строкой, история целиком, одинаковый реквизит во всех
 // кадрах: место, гвоздь и т.п.); движение показывается сменой фона внутри кадра
@@ -44,7 +48,7 @@
 // товара, поза: ходит всегда на двух лапах, сидит по-кошачьи может
 // ============================================================
 
-const WIZARD_VERSION = "3.35";
+const WIZARD_VERSION = "3.36";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -481,8 +485,9 @@ ${currentData.adlink ? `Рекламная строка: ${currentData.adlink}` 
 - ЭТАЛОН МЕХАНИКИ (пример типа «добыча» — товар унесён внешней силой, кот вернул его себе). Это ОДИН ИЗ ТИПОВ ИСТОРИИ, НЕ НОРМА: что происходит в каждом кадре, диктуют идея и рубрика.
 - ВИДИМАЯ ПОМЕХА (закон силы): помеха в кадре 2 — это видимая сила или видимый результат, который глаз считывает мгновенно. Не описывай невидимые состояния («ствол заклинило», «не пролезает», «застряло») — показывай то, что видно: кот давит или тянет с физическим напряжением (натянутые лапы, вытаращенные глаза), а у помехи есть видимый след — трещины в насте, полосы скольжения на полу, снопы снега, разлетающиеся предметы.
 - СПЕЦ-ЭФФЕКТЫ (язык комиксов): в кадрах помехи и пика — видимый след помехи и звуковая надпись: маленькая, аккуратная, НА РУССКОМ ЯЗЫКЕ, в кавычках («ХРУСТЬ», «СКРИП», «БАЦ»). Один звук на кадр; впиши его в описание кадра вместе с тем, где он стоит и что нарисовано рядом. Реакции кота значками («?!», «Оо», «#$%@») — только в кадре пика и только если рубрика позволяет панику (в «Домашних аномалиях» кот констатирует — только «?» и «Оо»). В кадре 4 (достоинство) — никаких надписей и эффектов: тишина после шума — пуант. Формулы эффектов: «Против стихии» — линии ветра, «ВЖУХ», «ПШШ»; «Миссия бытовой важности» — «ХРУСТЬ» с трещинами, «СКРИП» с полосами скольжения, «БАМ» в пике; «Избыточная мощность» — «ВЖЖЖ», вихри, разлетающиеся вещи; «Сохраняя лицо» — «БАМ» с разлетающимися деталями, «#$%@» только в пике.
+- ВЕКТОР ДВИЖЕНИЯ: не пиши просто «кот несёт ель» (это статика). Пиши действие в процессе: «кот шагает к двери, наклонившись вперёд под тяжестью ели, лапы утопают в снегу» или «кот в прыжке, лапы вытянуты к шапке, шарф развевается». В каждом кадре (кроме финального) должно быть видно, куда и как движется кот.
 - СЦЕНА И ПРЕЕМСТВЕННОСТЬ (бриф художнику): начни раскадровку короткой сценой — время суток, сезон, погода, место — одной строкой: художник переносит её во все кадры. Затем одна строка — вся история целиком. Затем перечень того, что должно быть ОДИНАКОВЫМ во всех кадрах: место и его детали (пример: забор один и тот же; гвоздь — в том же месте забора в каждом кадре, где виден, если по сюжету за него зацепится), товар на коте. Художник рисует кадры по отдельности — держи для него сцену и реквизит неизменными.
-- ДВИЖЕНИЕ В КАДРЕ: если кот в кадре движется (гуляет, бежит), покажи это сменой фона внутри кадра — кот смещается, фон едет за ним, — а не статичной позой.
+- ДВИЖЕНИЕ В КАДРЕ: если кот в кадре движется (гуляет, бежит), покажи это сменой фона внутри кадра — кот смещается, фон едет за ним, — а не статичной позой. То, к чему кот приближается, становится крупнее; предметы позади смещаются назад. В финальном кадре фон фиксируется.
 - ОБЩАЯ ФОРМА (слоты заполняет идея и рубрика):
 - кадр 1: инициатор события диктует идея — что-то случилось с котом (аномалия, оплошность), кот затронул товар (добыча, чрезмерность) или затеял план (миссия). По умолчанию кадр 1 — действие: кот уже в деле с товаром. «Кот увидел товар» — исключение, а не дефолт: только если идея прямо начинается с этого и это единственное действие кадра 1; иначе кадр 1 — момент, когда кот уже в деле.
 - кадр 2: помеха уже видна;
@@ -687,7 +692,7 @@ function buildImagePrompt(placeRefs, modelId, T) {
     ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 3} = ${p.label}`).join("; ")}.`
     : "No place reference attached — keep the same house consistent across panels.";
 
-  const styleRefText = `Reference ${placeRefs.length + 3} = the STYLE reference: match this art style EXACTLY — cel shading, clean outlines, flat color areas, soft light. Copy the art style only, never the content: the scene, the cat and the objects come from the storyboard, not from the reference picture.`;
+  const styleRefText = `Reference ${placeRefs.length + 3} = the STYLE reference: Take ONLY the rendering language from this image (cel shading, outlines, palette). DO NOT copy the pose, camera angle, or composition from the reference. The pose and scene come strictly from the text storyboard.`;
 
   const isLite = (modelId || "").toLowerCase().includes("lite");
   const styleLine = isLite
@@ -715,6 +720,7 @@ PRINCIPLES:
 - SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
 - COMIC EFFECTS: when the storyboard shows a visual trace of the obstacle (cracks in the snow crust, skid marks on the floor, snow spray, flying debris, a glow around a suddenly appeared product) — draw it FIRST: the trace carries the obstacle. Add small, neat Russian sound captions (for example: «ХРУСТЬ», «БАЦ», «ВЖУХ») near the physical impact — small lettering, never half of the picture; the trace is primary, the caption is secondary. Cat's symbolic reactions («?!», «Оо», «#$%@») — only in the peak panel, exactly as the storyboard says. In the final panel — no effects, no captions: silence is the punchline.
 - DEFEAT ENDING: if the storyboard says the cat accepts defeat, draw him accepting the situation with a proud, calm face (e.g., sitting inside the box, wearing the hat). No sadness, no tears, no pity — it must look like the cat's own choice.
+- DYNAMIC MOVEMENT: draw the character in the MIDDLE of the action (mid-step, mid-pull, mid-fall), not as a static pose. When the cat moves, the background moves with him: objects behind him slide away, objects he approaches grow slightly larger. The final dignified panel stays still.
 - Panel 1 sets the scene; panel 2 grows the friction; panel 3 is THE PEAK — the biggest moment; panel 4 is the happy, dignified ending.
 - The neon sign "CATON" is visible in at least two panels.
 - Emotions change visibly from panel to panel, following the storyboard.
