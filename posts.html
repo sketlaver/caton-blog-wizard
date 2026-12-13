@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="ru"><head>
+<meta charset="UTF-8">
+<title>CATON — Визард историй</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ЭКРАН 1: Рубрика и формат -->
+<div class="wizard-step" id="step-1">
+  <h1>CATON — Шаг 1: Рубрика</h1>
+  <p class="subtitle">Выбери рубрику и формат поста.</p>
+
+  <label for="rubric">Рубрика</label>
+  <select id="rubric">
+    <option value="Приключения">Приключения</option>
+    <option value="Соседи">Соседи</option>
+    <option value="Миссии">Миссии</option>
+    <option value="Дневниковые зарисовки">Дневниковые зарисовки</option>
+  </select>
+
+  <label for="panelFormat">Формат</label>
+  <select id="panelFormat">
+    <option value="4">Комикс (4 панели)</option>
+    <option value="1">Зарисовка (1 панель)</option>
+  </select>
+
+  <button id="nextBtn">Перейти к идеям</button>
+</div>
+
+<!-- ЭКРАН 2: Идеи -->
+<div class="wizard-step" id="step-2" style="display: none;">
+  <h1>CATON — Шаг 2: Идеи</h1>
+  <div class="info-block">
+    <p><strong>Рубрика:</strong> <span id="displayRubric"></span></p>
+  </div>
+
+  <button id="genBtn">Сгенерировать идеи</button>
+  <button id="refreshBtn" class="secondary" disabled>Обновить</button>
+
+  <div id="status"></div>
+  <div id="error"></div>
+
+  <div id="ideas"></div>
+
+  <label for="customIdea">Свой вариант (если ничего не подошло)</label>
+  <input type="text" id="customIdea" placeholder="Впиши свою идею">
+
+  <button id="toStoryboardBtn" style="margin-top: 24px;" disabled>Перейти к раскадровке</button>
+  <button id="backBtn" class="secondary" style="margin-top: 12px;">Назад к рубрике</button>
+</div>
+
+<!-- ЭКРАН 3: Раскадровка -->
+<div class="wizard-step" id="step-3" style="display: none;">
+  <h1>CATON — Шаг 3: Раскадровка</h1>
+  <div class="info-block">
+    <p><strong>Идея:</strong> <span id="displayIdea"></span></p>
+  </div>
+
+  <button id="genStoryboardBtn">Сделать раскадровку</button>
+
+  <div id="storyboard-status" style="margin-top: 12px; color: #777; font-size: 14px;"></div>
+  <div id="storyboard-error" style="color: #c00; margin-top: 10px; font-size: 14px;"></div>
+
+  <div id="storyboard" style="margin-top: 24px;"></div>
+
+  <button id="approveStoryboardBtn" style="display: none; margin-top: 24px;">Утвердить раскадровку</button>
+  <button id="generateComicBtn" style="display: none; margin-top: 24px;">Нарисовать комикс</button>
+
+  <div id="comicResult" style="margin-top: 24px;"></div>
+
+  <button id="backToIdeasBtn" class="secondary" style="margin-top: 24px;">Назад к идеям</button>
+</div>
+
+<script src="config.js"></script>
+<script src="posts.js"></script>
+
+</body></html>
