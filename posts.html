@@ -8,7 +8,7 @@
 <!-- ЭКРАН 1: Рубрика и формат -->
 <div class="wizard-step" id="step-1">
   <h1>CATON — Шаг 1: Рубрика</h1>
-  <p class="subtitle">Выбери рубрику и формат поста.</p>
+  <p class="subtitle">Выбери рубрику, формат, время суток и место.</p>
 
   <label for="rubric">Рубрика</label>
   <select id="rubric">
@@ -22,6 +22,20 @@
   <select id="panelFormat">
     <option value="4">Комикс (4 панели)</option>
     <option value="1">Зарисовка (1 панель)</option>
+  </select>
+
+  <label for="timeOfDay">Время суток</label>
+  <select id="timeOfDay">
+    <option value="any">Любое</option>
+    <option value="morning">Утро</option>
+    <option value="day">День</option>
+    <option value="evening">Вечер</option>
+    <option value="night">Ночь</option>
+  </select>
+
+  <label for="place">Место действия</label>
+  <select id="place">
+    <option value="any">Любое</option>
   </select>
 
   <button id="nextBtn">Перейти к идеям</button>
