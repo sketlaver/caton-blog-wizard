@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.0";
+const WIZARD_VERSION = "1.1";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -25,6 +25,8 @@ const step2 = document.getElementById("step-2");
 const step3 = document.getElementById("step-3");
 const rubricSelect = document.getElementById("rubric");
 const panelSelect = document.getElementById("panelFormat");
+const timeOfDaySelect = document.getElementById("timeOfDay");
+const placeSelect = document.getElementById("place");
 const nextBtn = document.getElementById("nextBtn");
 
 const displayRubric = document.getElementById("displayRubric");
@@ -47,7 +49,7 @@ const generateComicBtn = document.getElementById("generateComicBtn");
 const comicResult = document.getElementById("comicResult");
 const backToIdeasBtn = document.getElementById("backToIdeasBtn");
 
-let currentData = { rubric: "", panels: "4" };
+let currentData = { rubric: "", panels: "4", timeOfDay: "any", place: "any" };
 let ideas = [];
 let currentIdea = "";
 let currentIdeaTitle = "";
@@ -98,20 +100,21 @@ function rubricPromptText(r) {
 
 // ---------- Модели (v3.19): всё на flash, GPT-5 и красные кнопки удалены ----------
 const SEASON_EN = { "зима": "winter", "весна": "spring", "лето": "summer", "осень": "autumn" };
+const TIME_RU = { morning: "утро", day: "день", evening: "вечер", night: "ночь" };
 
 // ---------- Библиотека мест (референсы) ----------
 const PLACES_BASE = "https://sketlaver.github.io/caton-blog-wizard/places/";
 const STYLE_REF_URL = "https://sketlaver.github.io/caton-blog-wizard/style_ref.png";
 const PLACE_REFS = [
-  { name: "yard", label: "front yard and porch of the cat's house (American suburb)", keys: ["двор", "двери", "двер", "крыльцо", "порог", "дымоход", "почтов", "крыш", "газон", "тротуар", "улица", "палисадник"] },
-  { name: "living_room", label: "living room with a fireplace", keys: ["гостиная", "гостиной", "гостиную", "камин", "диван", "телевизор"] },
-  { name: "kitchen", label: "kitchen", keys: ["кухн", "холодильник", "столешниц"] },
-  { name: "bedroom", label: "bedroom", keys: ["спальн", "кровать", "кроват", "изголовье"] },
-  { name: "bathroom", label: "bathroom", keys: ["ванн", "раковин", "полотенце"] },
-  { name: "hallway", label: "front hallway (inside, by the front door)", keys: ["прихожая", "прихожей", "прихожую", "коридор", "вешалк"] },
-  { name: "attic", label: "attic", keys: ["чердак", "чердаке", "чердаком", "мансард"] },
-  { name: "basement", label: "basement", keys: ["подвал", "подвале", "погреб", "верстак"] },
-  { name: "park", label: "small suburban park with a path and a bench", keys: ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"] }
+  { name: "yard", ru: "двор", label: "front yard and porch of the cat's house (American suburb)", keys: ["двор", "двери", "двер", "крыльцо", "порог", "дымоход", "почтов", "крыш", "газон", "тротуар", "улица", "палисадник"] },
+  { name: "living_room", ru: "гостиная", label: "living room with a fireplace", keys: ["гостиная", "гостиной", "гостиную", "камин", "диван", "телевизор"] },
+  { name: "kitchen", ru: "кухня", label: "kitchen", keys: ["кухн", "холодильник", "столешниц"] },
+  { name: "bedroom", ru: "спальня", label: "bedroom", keys: ["спальн", "кровать", "кроват", "изголовье"] },
+  { name: "bathroom", ru: "ванная", label: "bathroom", keys: ["ванн", "раковин", "полотенце"] },
+  { name: "hallway", ru: "прихожая", label: "front hallway (inside, by the front door)", keys: ["прихожая", "прихожей", "прихожую", "коридор", "вешалк"] },
+  { name: "attic", ru: "чердак", label: "attic", keys: ["чердак", "чердаке", "чердаком", "мансард"] },
+  { name: "basement", ru: "подвал", label: "basement", keys: ["подвал", "подвале", "погреб", "верстак"] },
+  { name: "park", ru: "парк", label: "small suburban park with a path and a bench", keys: ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"] }
 ];
 function getPlaceRefs(maxCount) {
   const limit = maxCount || 3;
@@ -147,14 +150,23 @@ function getLayoutEn() {
   versionTag.style.cssText = "text-align:center;color:#999;font-size:12px;margin-bottom:12px;letter-spacing:0.5px;";
   versionTag.textContent = `CATON Posts v${WIZARD_VERSION}`;
   step1.insertBefore(versionTag, step1.firstChild);
-
+  PLACE_REFS.forEach(p => {
+    const opt = document.createElement("option");
+    opt.value = p.name;
+    opt.textContent = p.ru;
+    placeSelect.appendChild(opt);
+  });
 })();
 
 // ---------- Шаг 2: идеи ----------
 nextBtn.addEventListener("click", () => {
   currentData.rubric = rubricSelect.value;
   currentData.panels = panelSelect.value;
-  displayRubric.textContent = currentData.rubric;
+  currentData.timeOfDay = timeOfDaySelect.value;
+  currentData.place = placeSelect.value;
+  const timeRu = TIME_RU[currentData.timeOfDay] || "";
+  const placeRu = (PLACE_REFS.find(p => p.name === currentData.place) || {}).ru || "";
+  displayRubric.textContent = [currentData.rubric, currentData.timeOfDay !== "any" ? timeRu : "", currentData.place !== "any" ? placeRu : ""].filter(Boolean).join(" · ");
   step1.style.display = "none";
   step2.style.display = "block";
   refreshIdeas();
@@ -183,6 +195,8 @@ function buildLifeIdeaPrompt() {
   return `Ты придумываешь идеи для комикса CATON.
 ${formatLine}
 Сезон: ${season}. Факторы сезона: ${seasonGuide}. Идеи обязаны учитывать сезон.
+${currentData.timeOfDay !== "any" ? `ВРЕМЯ СУТОК: ${TIME_RU[currentData.timeOfDay]}. Все пять идей происходят строго в это время суток.` : "ВРЕМЯ СУТОК: выбери одно на весь пост и держи его во всех сценах идей."}
+${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: ${(PLACE_REFS.find(p => p.name === currentData.place) || {}).ru || currentData.place}. Все пять идей происходят строго в этом месте — за его пределы не выходить (внутри меняются детали: столб, крыльцо, окно, подоконник).` : ""}
 
 РУБРИКА: ${r}
 
@@ -215,6 +229,7 @@ ${formatLine}
 ${rubricExamples(r)}
 
 ЗАПРЕЩЕНО В ЭТОЙ РУБРИКЕ: ${rubric.negative}
+- Запрещены идеи на деформации шерсти ветром: НЕ строить идеи, где шерсть кота сдувает, укладывает или превращает в «гриву» («укладка метелью»). Смешит событие — вид кота остаётся обычным.
 
 ПРАВИЛА ФОРМЫ:
 - Все 5 идей держатся одной формулы рубрики — различаются сценами и местами.
@@ -226,6 +241,7 @@ ${rubricExamples(r)}
 - Одна идея = одно предложение, до 20 слов. В нём есть: действие кота, обстоятельство и поворот.
 - Каждой идее предшествует ЗАГОЛОВОК: 2–4 слова, ироничный, как заголовок записи из дневника кота, без спойлера панча.
 - Проверка на банальность: если идею можно пересказать как «кот милый и ничего больше» — это не идея. Исключение — «Дневниковые зарисовки»: там милота легальна, но поза или занятие должны быть конкретными и узнаваемо-котячими.
+- Проверка правдоподобия: если такое действие не бывает в жизни кота или людей — замени на самый близкий понятный аналог (ступеньки копают лапами, а не выгрызают).
 - Проверка на наглядность: идея должна быть видна на кадрах комикса без объяснений. Не нарисовать: запах (пахнет, воняет), невидимую физику (примерзло, заклинило), объяснения («потому что»). Появление и исчезновение — законно: оно видно сменой кадров (в одном кадре предмет есть, в другом его нет). Если идею нельзя пересказать как «на кадрах видно X, кот делает Y» — придумай заново.
 - Проверка дублей: если две идеи отличаются только местом или используют один тип физики (скольжение, вес, звук) — это одна идея, а не две.
 - Не используй слово «быт» и однокоренные в тексте идей.
@@ -394,10 +410,10 @@ function buildStoryboardPrompt() {
 
 КОНТЕКСТ СЦЕНЫ (табличка — заполни и держи на всю страницу):
 - Сейчас ${monthName} (${season}). Учитывай контекст месяца по смыслу: декабрь и январь — новогоднее время (ёлки, подарки, украшения уместны), июнь — лето и так далее.
-- Время суток подбери ПОД СЮЖЕТ один раз для всей страницы. Праздничный сюжет — это когда ёлка, гирлянда или подарок — объект действия кота, а не фон: кот проходит мимо ёлки — это фон, дневной свет допустим; кот вешает игрушку или крадётся к подарку — действие вечером или ночью, огни горят, свет тёплый и красивый, дневной свет — ошибка. Если кот касается, обнюхивает или трогает объект — это объект действия, даже если он стоит на фоне.
+- ВРЕМЯ СУТОК: ${currentData.timeOfDay !== "any" ? `зафиксировано пользователем — ${TIME_RU[currentData.timeOfDay]} во ВСЕХ кадрах, не менять.` : `назначай ПО КАЖДОМУ КАДРУ сам, поле "time_of_day" в каждом кадре. Если сюжет растянут во времени (путешествие, дорога, ожидание) — выстраивай дугу времени суток; последовательность времени между кадрами — естественная (ночь → рассвет → день, вечер → ночь); дуга не обязательна — все кадры могут быть в одном времени, и история может начинаться ночью, не обязательно с утра.`} Праздничный сюжет — это когда ёлка, гирлянда или подарок — объект действия кота, а не фон: кот проходит мимо ёлки — это фон, дневной свет допустим; кот вешает игрушку или крадётся к подарку — действие вечером или ночью, огни горят, свет тёплый и красивый, дневной свет — ошибка. Если кот касается, обнюхивает или трогает объект — это объект действия, даже если он стоит на фоне.
 - Сезон вне действия — фон без акцентов: за окном зимой снег, летом зелень, без выделения. Не подчёркивай дату, месяц или «скоро праздник» нигде.
 - Сезон в действии (сугроб, ветер, лужа как помеха) — событие кадра: акцент на нём обязателен, он и есть яркость кадра 3 «Против стихии».
-- Контекст один для всей страницы: в каждом кадре то же время суток и тот же сезон. Менять только если сюжет прямо требует (вечер — утро после), допустимо, но не обязательно.
+- Сезон один для всей страницы. Время суток — по правилу ВРЕМЯ СУТОК выше, своё поле "time_of_day" у каждого кадра.
 
 ДРАМАТУРГИЯ (самая важная часть, обязательна):
 - Кадры — не четыре открытки, а одна история: кадр N+1 ПРОДОЛЖАЕТ там, где закончился кадр N, но состояние сцены изменилось — новая фаза, не повтор. Место меняется, только когда история требует.
@@ -407,6 +423,7 @@ function buildStoryboardPrompt() {
 - ЭТАЛОН МЕХАНИКИ (пример типа «добыча» — добыча унесена внешней силой, кот вернул её себе). Это ОДИН ИЗ ТИПОВ ИСТОРИИ, НЕ НОРМА: что происходит в каждом кадре, диктуют идея и рубрика.
 - ВИДИМАЯ ПОМЕХА (закон силы): помеха в кадре 2 — это видимая сила или видимый результат, который глаз считывает мгновенно. Не описывай невидимые состояния («ствол заклинило», «не пролезает», «застряло») — показывай то, что видно: кот давит или тянет с физическим напряжением (натянутые лапы, вытаращенные глаза), а у помехи есть видимый след — трещины в насте, полосы скольжения на полу, снопы снега, разлетающиеся предметы.
 - СПЕЦ-ЭФФЕКТЫ (язык комиксов): в кадрах помехи и пика — видимый след помехи и звуковая надпись: маленькая, аккуратная, НА РУССКОМ ЯЗЫКЕ, в кавычках («ХРУСТЬ», «СКРИП», «БАЦ»). Один звук на кадр; впиши его в описание кадра вместе с тем, где он стоит и что нарисовано рядом. Реакции кота значками («?!», «Оо», «#$%@») — только в кадре пика; если кот должен сохранять серьёзное лицо (Миссии) — только «?». В кадре 4 (достоинство) — никаких надписей и эффектов: тишина после шума — пуант. Формулы эффектов: «Приключения» — линии ветра, «ВЖУХ», «ШУХ», снежные брызги; «Соседи» — «БАМ», «?!», летающие пёрышки; «Миссии» — «СКРИП» с полосами скольжения, «ХРУСТЬ» с трещинами, «?!» в пике; «Дневниковые зарисовки» — тихая сцена, без эффектов.
+- СТИХИЯ СО СЛЕДОМ: если в кадре действует стихия (ветер, метель, снегопад, вода) — опиши её след прямо в описании кадра: куда летит снег (направление), что заметает, наклонены ли сугробы. Ветер без следа — ветра нет.
 - ВЕКТОР ДВИЖЕНИЯ: не пиши просто «кот несёт ель» (это статика). Пиши действие в процессе: «кот шагает к двери, наклонившись вперёд под тяжестью ели, лапы утопают в снегу» или «кот в прыжке, лапы вытянуты к шапке, худи треплется». В каждом кадре (кроме финального) должно быть видно, куда и как движется кот.
 - СЦЕНА И ПРЕЕМСТВЕННОСТЬ (бриф художнику): начни раскадровку короткой сценой — время суток, сезон, погода, место — одной строкой: художник переносит её во все кадры. Затем одна строка — вся история целиком. Затем перечень того, что должно быть ОДИНАКОВЫМ во всех кадрах: место и его детали (пример: забор один и тот же; гвоздь — в том же месте забора в каждом кадре, где виден, если по сюжету за него зацепится). Художник рисует кадры по отдельности — держи для него сцену и реквизит неизменными.
 - ДВИЖЕНИЕ В КАДРЕ: если кот в кадре движется (гуляет, бежит), покажи это сменой фона внутри кадра — кот смещается, фон едет за ним, — а не статичной позой. То, к чему кот приближается, становится крупнее; предметы позади смещаются назад. В финальном кадре фон фиксируется.
@@ -431,8 +448,10 @@ ${climax}
 - Ты описываешь только ЧТО происходит в кадре (поле "action"), ГДЕ (поле "place") и эмоцию кота (поле "mood"). Ракурс, поза, свет и спецэффекты — решение художника: он выберет их сам.
 - Действие описывай физически изобразимо и живо: не «кот напуган», а «кот вцепился зубами в ствол, его несёт к потолку». Стихию или эффект упоминай в action только если это само событие кадра («столб пара из увлажнителя», «волна пены»), а не как указание по рисованию.
 
-МЕСТО ДЕЙСТВИЯ (библиотека):
-- Выбирай место из списка: двор (у дома), гостиная, кухня, спальня, ванная, прихожая, чердак, подвал, парк.
+${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: зафиксировано пользователем — ${(PLACE_REFS.find(p => p.name === currentData.place) || {}).ru || currentData.place}. ВСЕ кадры происходят строго в этом месте — за его пределы не выходить (внутри меняются детали: столб, крыльцо, окно, подоконник).
+
+` : ""}МЕСТО ДЕЙСТВИЯ (библиотека):
+- ${currentData.place !== "any" ? "Место зафиксировано пользователем (см. выше) — используй только его." : "Выбирай место из списка: двор (у дома), гостиная, кухня, спальня, ванная, прихожая, чердак, подвал, парк."}
 - Место можно менять между кадрами, если этого требует история (дом ↔ двор ↔ парк). Смена места допустима только если она — следствие действия предыдущего кадра (кот вышел из дома); если смена не вызвана действием — это телепортация.
 - В поле "place" пиши название из списка, а детали локации — через запятую (пример: "двор, крыльцо, зима").
 
@@ -456,17 +475,17 @@ ${getEmotionGuideRu()}
 ${singlePanel
   ? `Верни СТРОГО JSON без markdown:
 {
-  "scene": {"time_of_day": "morning|day|evening|night", "season_details": "что видно за окнами и в декоре, по-английски, без дат"},
-  "frame1": {"action": "...", "place": "...", "mood": "..."}
+  "scene": {"season_details": "что видно за окнами и в декоре, по-английски, без дат"},
+  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"}
 }`
   : `Верни СТРОГО JSON без markdown:
 {
-  "scene": {"time_of_day": "morning|day|evening|night", "season_details": "что видно за окнами и в декоре, по-английски, без дат"},
+  "scene": {"season_details": "что видно за окнами и в декоре, по-английски, без дат"},
   "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладка кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
-  "frame1": {"action": "...", "place": "...", "mood": "..."},
-  "frame2": {"action": "...", "place": "...", "mood": "..."},
-  "frame3": {"action": "...", "place": "...", "mood": "..."},
-  "frame4": {"action": "...", "place": "...", "mood": "..."}
+  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
+  "frame2": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
+  "frame3": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
+  "frame4": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"}
 }`}
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
@@ -490,16 +509,17 @@ async function refreshStoryboard() {
     if (seq !== storyboardReqSeq) return;
     const panelCount = currentData.panels === "1" ? 1 : 4;
     currentLayout = sb.layout || "";
-    currentScene.timeOfDay = sb.scene?.time_of_day || "";
-    currentScene.seasonDetails = sb.scene?.season_details || "";
     currentStoryboard = Array.from({ length: panelCount }, (_, idx) => {
       const i = idx + 1;
       return {
         action: sb[`frame${i}`]?.action || "",
         place: sb[`frame${i}`]?.place || "",
-        mood: sb[`frame${i}`]?.mood || ""
+        mood: sb[`frame${i}`]?.mood || "",
+        time_of_day: sb[`frame${i}`]?.time_of_day || (currentData.timeOfDay !== "any" ? currentData.timeOfDay : sb.scene?.time_of_day || "")
       };
     });
+    currentScene.timeOfDay = currentStoryboard[0].time_of_day || "";
+    currentScene.seasonDetails = sb.scene?.season_details || "";
     renderStoryboard();
     approveStoryboardBtn.style.display = "block";
   } catch (e) {
@@ -526,6 +546,25 @@ function renderStoryboard() {
       <p><strong>${f.action}</strong></p>
       ${extras ? `<div style="color:#666;font-size:13px;">${extras}</div>` : ""}`;
     block.appendChild(card);
+
+    const tRow = document.createElement("div");
+    tRow.style.cssText = "margin-top:8px;display:flex;align-items:center;gap:8px;";
+    const tLabel = document.createElement("span");
+    tLabel.style.cssText = "font-size:13px;color:#666;";
+    tLabel.textContent = "Время суток:";
+    const tSel = document.createElement("select");
+    tSel.style.cssText = "padding:4px 6px;font-size:13px;";
+    ["", "morning", "day", "evening", "night"].forEach(t => {
+      const o = document.createElement("option");
+      o.value = t;
+      o.textContent = t === "" ? "—" : TIME_RU[t];
+      tSel.appendChild(o);
+    });
+    tSel.value = f.time_of_day || "";
+    tSel.addEventListener("change", () => { f.time_of_day = tSel.value; });
+    tRow.appendChild(tLabel);
+    tRow.appendChild(tSel);
+    block.appendChild(tRow);
 
     storyboardEl.appendChild(block);
   });
@@ -588,6 +627,7 @@ function buildFramesText(T) {
     if (place) parts.push(`place: ${place}`);
     const mood = T[`f${i}_mood`] || f.mood;
     if (mood) parts.push(`expression: ${mood}`);
+    if (f.time_of_day) parts.push(`time of day: ${f.time_of_day}`);
     return "- " + parts.join(", ");
   }).join("\n");
 }
@@ -633,6 +673,9 @@ function buildImagePrompt(placeRefs, modelId, T) {
     ? "Cel-shaded comic style with SOFT volume: clean outlines, gentle shading, subtle shadows — keep a sense of roundness and depth in faces, fur and objects; do NOT flatten the image into hard flat fills."
     : "Cel-shaded comic style with SOFT volume: bold clean outlines, gentle shading, subtle shadows — keep a sense of roundness and depth in faces, fur and objects; do NOT flatten the image into hard flat fills. NO glossy highlights, NO glass reflections, NO photorealistic textures — keep the cartoon poster look at all times.";
 
+  const frameTimes = Array.from(new Set(currentStoryboard.map(f => f.time_of_day).filter(Boolean)));
+  const singleTime = frameTimes.length === 1 ? frameTimes[0] : "";
+
   return `${singlePanel
     ? `Single-panel illustration on a PURE WHITE page. Vertical 3:4. One complete scene fills the whole page: no panel borders, no gutters, no grid, no page layout. ${styleLine}`
     : `Comic book page, FOUR panels on a PURE WHITE page with visible gutters between panels. Vertical 3:4. ${styleLine}`}
@@ -644,7 +687,7 @@ PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with firepl
 
 STYLE REFERENCE: ${styleRefText}
 
-SCENE: time of day — ${T.timeOfDay || currentScene.timeOfDay || "daytime"} for EVERY panel, one lighting. Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
 
 STORY:
 - Idea: ${T.idea || currentIdea}
@@ -652,9 +695,11 @@ STORY:
 ${buildFramesText(T)}
 ${!singlePanel && currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
 - The scene contains ONLY animals: no humans anywhere.
+- Anything carried in the mouth (icicle, sausage, toy) must be CLAMPED BETWEEN THE TEETH: the teeth visibly grip the object. The object NEVER floats or hangs beside the mouth without contact.
 PRINCIPLES:
 - SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
 - COMIC EFFECTS: when the storyboard shows a visual trace of the obstacle (cracks in the snow crust, skid marks on the floor, snow spray, flying debris, a glow around a suddenly appeared product) — draw it FIRST: the trace carries the obstacle. Add small, neat Russian sound captions (for example: «ХРУСТЬ», «БАЦ», «ВЖУХ») near the physical impact — small lettering, never half of the picture; the trace is primary, the caption is secondary. Cat's symbolic reactions («?!», «Оо», «#$%@») — only in the peak panel, exactly as the storyboard says. In the final panel — no effects, no captions: silence is the punchline.
+- ELEMENTAL FORCES: draw the elemental force itself (wind, blizzard, falling snow): dense snow flying diagonally in ONE clear direction, low snow haze, snowbanks leaning with the wind. Comic-style motion lines may support the flow, but the flying snow itself is primary. Wind with no visible trace reads as no wind at all.
 - DEFEAT ENDING: if the storyboard says the cat accepts defeat, draw him accepting the situation with a proud, calm face (e.g., sitting inside the box, wearing the hat). No sadness, no tears, no pity — it must look like the cat's own choice.
 - DYNAMIC MOVEMENT: draw the character in the MIDDLE of the action (mid-step, mid-pull, mid-fall), not as a static pose. When the cat moves, the background moves with him: objects behind him slide away, objects he approaches grow slightly larger. The final dignified panel stays still.
 ${singlePanel
@@ -670,6 +715,7 @@ STRICT NEGATIVE:
 - NO text except: (a) the neon "CATON" sign, (b) small Russian sound captions and symbol reactions written in the storyboard (e.g. «ХРУСТЬ», «?!») — draw them exactly as written.
 - NO photorealism;${singlePanel ? "" : " no overlapping or merged panels."}
 - NO humans anywhere: no human characters, no human hands, no human silhouettes — only animals.
+- An object floating or hanging next to the mouth instead of being gripped by the teeth.
 - The cat stays recognizable (same face, glasses, hoodie); his emotions follow the storyboard.`;
 }
 
@@ -677,7 +723,6 @@ STRICT NEGATIVE:
 function collectRuPieces() {
   const pieces = [
     { key: "idea", text: currentIdea },
-    { key: "timeOfDay", text: currentScene.timeOfDay },
     { key: "seasonDetails", text: currentScene.seasonDetails }
   ].filter(p => p.text);
   currentStoryboard.forEach((f, i) => {
