@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.3";
+const WIZARD_VERSION = "1.4";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -107,26 +107,78 @@ const SEED_SUBJECTS = ["зеркало", "клубок ниток", "пузыр�
 // ---------- Библиотека мест (референсы) ----------
 const PLACES_BASE = "https://sketlaver.github.io/caton-blog-wizard/places/";
 const STYLE_REF_URL = "https://sketlaver.github.io/caton-blog-wizard/style_ref.png";
+const GROUP_RU = { house: "Дом", town: "Городок", park: "Парк", mountains: "Горы и лес", beach: "Пляж и море" };
+// Резервный список: используется, если places/index.json недоступен
 const PLACE_REFS = [
-  { name: "yard", ru: "двор", label: "front yard and porch of the cat's house (American suburb)", keys: ["двор", "двери", "двер", "крыльцо", "порог", "дымоход", "почтов", "крыш", "газон", "тротуар", "улица", "палисадник"] },
-  { name: "living_room", ru: "гостиная", label: "living room with a fireplace", keys: ["гостиная", "гостиной", "гостиную", "камин", "диван", "телевизор"] },
-  { name: "kitchen", ru: "кухня", label: "kitchen", keys: ["кухн", "холодильник", "столешниц"] },
-  { name: "bedroom", ru: "спальня", label: "bedroom", keys: ["спальн", "кровать", "кроват", "изголовье"] },
-  { name: "bathroom", ru: "ванная", label: "bathroom", keys: ["ванн", "раковин", "полотенце"] },
-  { name: "hallway", ru: "прихожая", label: "front hallway (inside, by the front door)", keys: ["прихожая", "прихожей", "прихожую", "коридор", "вешалк"] },
-  { name: "attic", ru: "чердак", label: "attic", keys: ["чердак", "чердаке", "чердаком", "мансард"] },
-  { name: "basement", ru: "подвал", label: "basement", keys: ["подвал", "подвале", "погреб", "верстак"] },
-  { name: "park", ru: "парк", label: "small suburban park with a path and a bench", keys: ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"] }
+  { name: "yard", ru: "двор", group: "house", label: "front yard and porch of the cat's house (American suburb)", keys: ["двор", "двери", "двер", "крыльцо", "порог", "дымоход", "почтов", "крыш", "газон", "тротуар", "улица", "палисадник"] },
+  { name: "living_room", ru: "гостиная", group: "house", label: "living room with a fireplace", keys: ["гостиная", "гостиной", "гостиную", "камин", "диван", "телевизор"] },
+  { name: "kitchen", ru: "кухня", group: "house", label: "kitchen", keys: ["кухн", "холодильник", "столешниц"] },
+  { name: "bedroom", ru: "спальня", group: "house", label: "bedroom", keys: ["спальн", "кровать", "кроват", "изголовье"] },
+  { name: "bathroom", ru: "ванная", group: "house", label: "bathroom", keys: ["ванн", "раковин", "полотенце"] },
+  { name: "hallway", ru: "прихожая", group: "house", label: "front hallway (inside, by the front door)", keys: ["прихожая", "прихожей", "прихожую", "коридор", "вешалк"] },
+  { name: "attic", ru: "чердак", group: "house", label: "attic", keys: ["чердак", "чердаке", "чердаком", "мансард"] },
+  { name: "basement", ru: "подвал", group: "house", label: "basement", keys: ["подвал", "подвале", "погреб", "верстак"] },
+  { name: "park", ru: "парк", group: "park", label: "small suburban park with a path and a bench", keys: ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"] }
 ];
+let PLACE_INDEX = null;        // [{name, ru, group, label, keys}] из places/index.json (если загрузился)
+const PLACE_DESCRIPTIONS = {}; // name -> текст описания локации (null, если файла нет)
+function activePlaces() { return PLACE_INDEX || PLACE_REFS; }
+function placeFind(name) { return activePlaces().find(p => p.name === name) || PLACE_REFS.find(p => p.name === name) || null; }
+function placeFilePath(p, ext) { return PLACES_BASE + (p.group ? p.group + "/" : "") + p.name + ext; }
+async function loadPlaceIndex() {
+  try {
+    const r = await fetch(PLACES_BASE + "index.json", { cache: "no-cache" });
+    if (r.ok) {
+      const data = await r.json();
+      if (Array.isArray(data) && data.length && data.every(x => x && x.name && x.ru)) PLACE_INDEX = data;
+    }
+  } catch (e) { /* остаётся резервный список */ }
+  rebuildPlaceSelect();
+}
+async function ensurePlaceDescriptions(names) {
+  await Promise.all((names || []).filter(Boolean).map(async n => {
+    if (n in PLACE_DESCRIPTIONS) return;
+    PLACE_DESCRIPTIONS[n] = null;
+    const p = placeFind(n);
+    if (!p) return;
+    try {
+      const r = await fetch(placeFilePath(p, ".txt"), { cache: "no-cache" });
+      if (r.ok) PLACE_DESCRIPTIONS[n] = (await r.text()).trim();
+    } catch (e) { /* описания нет — работаем без него */ }
+  }));
+}
+function placeDescription(name) { return PLACE_DESCRIPTIONS[name] || null; }
 function getPlaceRefs(maxCount) {
   const limit = maxCount || 3;
   const picked = [];
   const texts = currentStoryboard.map(f => `${f.place} ${f.action}`).join(" ||| ").toLowerCase();
-  PLACE_REFS.forEach(p => {
+  activePlaces().forEach(p => {
     if (picked.length >= limit) return;
     if (p.keys.some(k => texts.includes(k))) picked.push(p);
   });
   return picked;
+}
+function rebuildPlaceSelect() {
+  if (!placeSelect) return;
+  const prev = currentData.place || "any";
+  placeSelect.innerHTML = "";
+  const anyOpt = document.createElement("option");
+  anyOpt.value = "any"; anyOpt.textContent = "Любое";
+  placeSelect.appendChild(anyOpt);
+  const groups = [];
+  activePlaces().forEach(p => { const g = p.group || "house"; if (groups.indexOf(g) === -1) groups.push(g); });
+  groups.forEach(g => {
+    const og = document.createElement("optgroup");
+    og.label = GROUP_RU[g] || g;
+    activePlaces().filter(p => (p.group || "house") === g).forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p.name; opt.textContent = p.ru;
+      og.appendChild(opt);
+    });
+    placeSelect.appendChild(og);
+  });
+  currentData.place = (prev === "any" || activePlaces().some(p => p.name === prev)) ? prev : "any";
+  placeSelect.value = currentData.place;
 }
 
 // ---------- Позы (с v3.23): библиотека убрана ----------
@@ -152,13 +204,9 @@ function getLayoutEn() {
   versionTag.style.cssText = "text-align:center;color:#999;font-size:12px;margin-bottom:12px;letter-spacing:0.5px;";
   versionTag.textContent = `CATON Posts v${WIZARD_VERSION}`;
   step1.insertBefore(versionTag, step1.firstChild);
-  PLACE_REFS.forEach(p => {
-    const opt = document.createElement("option");
-    opt.value = p.name;
-    opt.textContent = p.ru;
-    placeSelect.appendChild(opt);
-  });
+  rebuildPlaceSelect();
 })();
+loadPlaceIndex();
 
 // ---------- Шаг 2: идеи ----------
 nextBtn.addEventListener("click", () => {
@@ -167,7 +215,7 @@ nextBtn.addEventListener("click", () => {
   currentData.timeOfDay = timeOfDaySelect.value;
   currentData.place = placeSelect.value;
   const timeRu = TIME_RU[currentData.timeOfDay] || "";
-  const placeRu = (PLACE_REFS.find(p => p.name === currentData.place) || {}).ru || "";
+  const placeRu = (placeFind(currentData.place) || {}).ru || "";
   displayRubric.textContent = [currentData.rubric, currentData.timeOfDay !== "any" ? timeRu : "", currentData.place !== "any" ? placeRu : ""].filter(Boolean).join(" · ");
   step1.style.display = "none";
   step2.style.display = "block";
@@ -200,7 +248,7 @@ function buildLifeIdeaPrompt() {
 ${formatLine}
 Сезон: ${season}. Идеи обязаны учитывать сезон, но сезон — не меню готовых предметов: придумывай свежую деталь для каждой идеи. Зима — это не только снег: это ещё и Рождество — ёлка, гирлянды, подарки, венки; они легальны на улице и в доме, но уличные детали (сосульки, сугробы, мороз) — только на улице или в окне.
 ${currentData.timeOfDay !== "any" ? `ВРЕМЯ СУТОК: ${TIME_RU[currentData.timeOfDay]}. Все пять идей происходят строго в это время суток.` : "ВРЕМЯ СУТОК: выбери одно на весь пост и держи его во всех сценах идей."}
-${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: ${(PLACE_REFS.find(p => p.name === currentData.place) || {}).ru || currentData.place}. Все пять идей происходят строго в этом месте.` : ""}
+${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: ${(placeFind(currentData.place) || {}).ru || currentData.place}. Все пять идей происходят строго в этом месте.${placeDescription(currentData.place) ? `\n\nДЕКОРАЦИИ МЕСТА (что реально есть в этом месте):\n${placeDescription(currentData.place)}\n\nИдеи опираются только на перечисленные в описании предметы и конструкцию места. Не придумывай деталей, которых нет в описании.` : ""}` : ""}
 
 РУБРИКА: ${r}
 
@@ -289,6 +337,12 @@ function rubricExamples(r) {
   return list.map((x, i) => `${i + 1}. ${x}`).join("\n");
 }
 
+function seasonDecorNote() {
+  const m = new Date().getMonth(); // 11 — декабрь, 0 — январь
+  return (m === 11 || m === 0)
+    ? "ПРАЗДНИЧНЫЙ ДЕКОР: сейчас декабрь или январь — праздничный декор из описаний легален, если сюжет праздничный."
+    : "ПРАЗДНИЧНЫЙ ДЕКОР: сейчас не декабрь и не январь — праздничного декора в описаниях нет, игнорируй его.";
+}
 function seasonOf(month) {
   if (month === 12 || month <= 2) return "зима";
   if (month <= 5) return "весна";
@@ -304,6 +358,7 @@ async function refreshIdeas() {
   refreshBtn.disabled = true;
   genBtn.disabled = true;
   try {
+    if (currentData.place !== "any") await ensurePlaceDescriptions([currentData.place]);
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
       messages: [{ role: "user", content: [{ type: "text", text: buildLifeIdeaPrompt() }] }]
@@ -460,10 +515,15 @@ ${climax}
 - Ты описываешь только ЧТО происходит в кадре (поле "action"), ГДЕ (поле "place") и эмоцию кота (поле "mood"). Ракурс, поза, свет и спецэффекты — решение художника: он выберет их сам.
 - Действие описывай физически изобразимо и живо: не «кот напуган», а «кот вцепился зубами в ствол, его несёт к потолку». Стихию или эффект упоминай в action только если это само событие кадра («столб пара из увлажнителя», «волна пены»), а не как указание по рисованию.
 
-${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: зафиксировано пользователем — ${(PLACE_REFS.find(p => p.name === currentData.place) || {}).ru || currentData.place}. ВСЕ кадры происходят строго в этом месте — за его пределы не выходить (внутри меняются детали: столб, крыльцо, окно, подоконник).
+${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: зафиксировано пользователем — ${(placeFind(currentData.place) || {}).ru || currentData.place}. ВСЕ кадры происходят строго в этом месте — за его пределы не выходить.
+${placeDescription(currentData.place) ? `ДЕКОРАЦИИ ЛОКАЦИИ (что реально есть в этом месте):
+${placeDescription(currentData.place)}
 
-` : ""}МЕСТО ДЕЙСТВИЯ (библиотека):
-- ${currentData.place !== "any" ? "Место зафиксировано пользователем (см. выше) — используй только его." : "Выбирай место из списка: двор (у дома), гостиная, кухня, спальня, ванная, прихожая, чердак, подвал, парк."}
+НЕ ПРИДУМЫВАЙ ДЕТАЛИ МЕСТА: используй только то, что перечислено в описании. Ничего не добавляй от себя: никаких предметов, построек и проёмов, которых нет в описании. Если для сюжета нужна преграда или опора — используй то, что есть в описании, или пусть кот врежется в пол или в стену.
+${seasonDecorNote()}
+
+` : ""}` : ""}МЕСТО ДЕЙСТВИЯ (библиотека):
+- ${currentData.place !== "any" ? "Место зафиксировано пользователем (см. выше) — используй только его." : `Выбирай место из списка: ${activePlaces().map(p => p.ru).join(", ")}.`}
 - Место можно менять между кадрами, если этого требует история (дом ↔ двор ↔ парк). Смена места допустима только если она — следствие действия предыдущего кадра (кот вышел из дома); если смена не вызвана действием — это телепортация.
 - В поле "place" пиши название из списка, а детали локации — через запятую (пример: "двор, крыльцо, зима").
 
@@ -511,6 +571,7 @@ async function refreshStoryboard() {
   storyboardStatus.textContent = "Составляю раскадровку…";
   genStoryboardBtn.disabled = true;
   try {
+    if (currentData.place !== "any") await ensurePlaceDescriptions([currentData.place]);
     const data = await zvenoFetch("text", {
       model: CONFIG.MODEL,
       messages: [{ role: "user", content: buildStoryboardPrompt() }]
@@ -785,7 +846,7 @@ generateComicBtn.addEventListener("click", async () => {
     prompt: buildImagePrompt(placeRefs, model, T),
     input_references: [
       { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
-      ...placeRefs.map(p => ({ image_url: PLACES_BASE + p.name + ".jpeg" })),
+      ...placeRefs.map(p => ({ image_url: placeFilePath(p, ".jpeg") })),
       { image_url: STYLE_REF_URL }
     ],
     n: 1,
