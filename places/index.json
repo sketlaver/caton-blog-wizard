@@ -1,0 +1,11 @@
+[
+  { "name": "yard", "ru": "двор", "group": "house", "label": "front yard and porch of the cat's house (American suburb)", "keys": ["двор", "двери", "двер", "крыльцо", "порог", "дымоход", "почтов", "крыш", "газон", "тротуар", "улица", "палисадник"] },
+  { "name": "living_room", "ru": "гостиная", "group": "house", "label": "living room with a fireplace", "keys": ["гостиная", "гостиной", "гостиную", "камин", "диван", "телевизор"] },
+  { "name": "kitchen", "ru": "кухня", "group": "house", "label": "kitchen", "keys": ["кухн", "холодильник", "столешниц"] },
+  { "name": "bedroom", "ru": "спальня", "group": "house", "label": "bedroom", "keys": ["спальн", "кровать", "кроват", "изголовье"] },
+  { "name": "bathroom", "ru": "ванная", "group": "house", "label": "bathroom", "keys": ["ванн", "раковин", "полотенце"] },
+  { "name": "hallway", "ru": "прихожая", "group": "house", "label": "front hallway (inside, by the front door)", "keys": ["прихожая", "прихожей", "прихожую", "коридор", "вешалк"] },
+  { "name": "attic", "ru": "чердак", "group": "house", "label": "attic", "keys": ["чердак", "чердаке", "чердаком", "мансард"] },
+  { "name": "basement", "ru": "подвал", "group": "house", "label": "basement", "keys": ["подвал", "подвале", "погреб", "верстак"] },
+  { "name": "park", "ru": "парк", "group": "park", "label": "small suburban park with a path and a bench", "keys": ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"] }
+]
