@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.4.1";
+const WIZARD_VERSION = "1.5.1";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -245,6 +245,15 @@ function buildLifeIdeaPrompt() {
     : "Формат поста: комикс из четырёх панелей.";
 
   return `Ты придумываешь идеи для комикса CATON.
+
+ТЫ — СОЧИНИТЕЛЬ, А НЕ НАБЛЮДАТЕЛЬ. Ты не описываешь реальность, которую никогда не видел. Ты придумываешь живой образ, который смешон сам по себе — как в настоящем комиксе: там не рисуют «как в жизни», там рисуют образ, который работает. Не бойся выдумывать: «кот в раме как портрет», «кружка нахлобучилась на голову», «гирлянда пеленает как подарок» — это твой язык. Описание быта по вторым рукам — мёртвое; образ, который ты видишь внутренним взглядом, — живой. Придумывай такой мир, где твои образы и есть правда.
+
+Но образ должен быть физически изобразим: кот, предмет, одно действие, которое можно нарисовать одной картинкой. «Кот в раме как портрет» — изобразимо. «Кот чувствует себя капитаном» — нет. Образ — это то, что видно, а не то, что ощущается.
+
+НИЧЕГО НЕ ПРИХОДИТ В КАДР САМО. Предмет есть в сцене по одной из двух причин: (а) он был с самого начала — в описании места или в предыдущих кадрах, и тогда он обязан соответствовать месту; (б) его принёс, достал или использует кот — в идее видно, как он появился. Всё, что появилось без причины, — запрещено. Подготовка до начала сцены законна: если в идее сказано, что кот принёс предмет заранее, он может стоять на месте уже в первом кадре.
+
+Предмет не обязателен. Сцена может держаться на одном коте и одном месте: кот у окна, кот на балке, кот в засаде. Если предмет есть — он появляется по правилу появления. Если предмета нет — это законно: кот сам может быть событием (поза, взгляд, затаивание). Не приклеивай предмет ради правила; приклеенный без причины предмет — мёртвая деталь.
+
 ${formatLine}
 Сезон: ${season}. Идеи обязаны учитывать сезон, но сезон — не меню готовых предметов: придумывай свежую деталь для каждой идеи. Зима — это не только снег: это ещё и Рождество — ёлка, гирлянды, подарки, венки; они легальны на улице и в доме, но уличные детали (сосульки, сугробы, мороз) — только на улице или в окне.
 ${currentData.timeOfDay !== "any" ? `ВРЕМЯ СУТОК: ${TIME_RU[currentData.timeOfDay]}. Все пять идей происходят строго в это время суток.` : "ВРЕМЯ СУТОК: выбери одно на весь пост и держи его во всех сценах идей."}
@@ -256,7 +265,7 @@ ${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: ${(placeFind(curre
 
 МОТИВ И ИСХОД (главное): каждая идея отвечает на три вопроса — чего кот хотел (до всякого препятствия), что помешало, чем кончилось (достиг / проиграл с достоинством / тихое продолжение). Развязка может быть случайной, но она должна отвечать на исходную задачу: не «случилось нечто другое», а «получилось не так, как хотел — и это видно». Если из идеи нельзя ответить на все три вопроса — это заготовка, а не идея. Мотив называется одним словом или короткой фразой: «хотел достать рыбу», «хотел добраться до окна», «хотел спрятаться». Без мотива идея не принимается.
 
-СТАРТ ЭТОЙ ПАЧКИ: механика «${seedMechanic}» — основа ОДНОЙ идеи; предмет «${seedSubject}» — яркая деталь ОДНОЙ идеи. Если предмет «${seedSubject}» не входит в описание локации — не вписывай его в сцену: придумай свой предмет из того, что реально есть, или используй механику «${seedMechanic}» с другим предметом. Затравка — подсказка, а не приказ; описание локации главнее. Остальные три придумай сам, не повторяя ${seedMechanic} и ${seedSubject}.
+СТАРТ ЭТОЙ ПАЧКИ: механика «${seedMechanic}» — основа ОДНОЙ идеи; предмет «${seedSubject}» — яркая деталь ОДНОЙ идеи. Если предмета «${seedSubject}» нет в описании места — он может появиться только как предмет, который кот принёс, достал или использует (в идее видно, как он появился; принёс заранее — тоже легально). Никогда — как деталь обстановки. Затравка — подсказка, а не приказ; правило появления главнее. Остальные три придумай сам, не повторяя ${seedMechanic} и ${seedSubject}.
 
 ИДЕЯ — ЭТО МИКРОСЦЕНА С КОТОМ В ГЛАВНОЙ РОЛИ:
 - Кот делает котячью вещь — лезет, тащит, прячется, упрямится, выжидает — и мир отвечает.
@@ -523,7 +532,7 @@ ${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: зафиксиро
 ${placeDescription(currentData.place) ? `ДЕКОРАЦИИ ЛОКАЦИИ (что реально есть в этом месте):
 ${placeDescription(currentData.place)}
 
-НЕ ПРИДУМЫВАЙ ДЕТАЛИ МЕСТА: используй только то, что перечислено в описании. Ничего не добавляй от себя: никаких предметов, построек и проёмов, которых нет в описании. Если для сюжета нужна преграда или опора — используй то, что есть в описании, или пусть кот врежется в пол или в стену.
+НИЧЕГО НЕ ПРИХОДИТ В КАДР САМО. Предмет в кадре появляется по одной из двух причин: (а) он был с самого начала — в описании места или в предыдущих кадрах, и тогда он обязан соответствовать месту; (б) его принёс, достал или использует кот — в идее видно, как он появился. Принесённое за кадром легально: если в идее сказано, что кот принёс или достал предмет до начала сцены, предмет законно присутствует в первом кадре уже на месте — раскадровка не обязана показывать доставку. Правило запрещает только беспричинное появление: когда ни идея, ни предыдущие кадры не объясняют, откуда предмет. Проверка для кадров 2–4: предмет в кадре N либо был в кадре N−1, либо появляется видимым действием. Для кадра 1 достаточно причины из идеи.
 ${seasonDecorNote()}
 
 ` : ""}` : ""}МЕСТО ДЕЙСТВИЯ (библиотека):
@@ -778,6 +787,7 @@ PRINCIPLES:
 - SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
 - COMIC EFFECTS: when the storyboard shows a visual trace of the obstacle (cracks in the snow crust, skid marks on the floor, snow spray, flying debris, a glow around a suddenly appeared product) — draw it FIRST: the trace carries the obstacle. Add small, neat Russian sound captions (for example: «ХРУСТЬ», «БАЦ», «ВЖУХ») near the physical impact — small lettering, never half of the picture; the trace is primary, the caption is secondary. Cat's symbolic reactions («?!», «Оо», «#$%@») — only in the peak panel, exactly as the storyboard says. In the final panel — no effects, no captions: silence is the punchline.
 - ELEMENTAL FORCES: draw the elemental force itself (wind, blizzard, falling snow): dense snow flying diagonally in ONE clear direction, low snow haze, snowbanks leaning with the wind. Comic-style motion lines may support the flow, but the flying snow itself is primary. Wind with no visible trace reads as no wind at all.
+- CONSISTENT DETAILS: recurring objects stay identical across ALL panels — the same window (same shape, same sections), the same furniture, the same stairs and ladder design, the same beams. Do not change the shape of a window, the design of a ladder, or the height of a beam between panels. If the cat sits on a beam or a platform, it stays at the same height in every panel.
 - DEFEAT ENDING: if the storyboard says the cat accepts defeat, draw him accepting the situation with a proud, calm face (e.g., sitting inside the box, wearing the hat). No sadness, no tears, no pity — it must look like the cat's own choice.
 - DYNAMIC MOVEMENT: draw the character in the MIDDLE of the action (mid-step, mid-pull, mid-fall), not as a static pose. When the cat moves, the background moves with him: objects behind him slide away, objects he approaches grow slightly larger. The final dignified panel stays still.
 ${singlePanel
