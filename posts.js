@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.6.0";
+const WIZARD_VERSION = "1.6.1";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -275,7 +275,7 @@ function buildLifeIdeaPrompt() {
 Предмет не обязателен. Сцена может держаться на одном коте и одном месте: кот у окна, кот на балке, кот в засаде. Если предмет есть — он появляется по правилу появления. Если предмета нет — это законно: кот сам может быть событием (поза, взгляд, затаивание). Не приклеивай предмет ради правила; приклеенный без причины предмет — мёртвая деталь.
 
 ${formatLine}
-Сезон: ${season}. Идеи обязаны учитывать сезон, но сезон — не меню готовых предметов: придумывай свежую деталь для каждой идеи. Зима — это не только снег: это ещё и Рождество — ёлка, гирлянды, подарки, венки; они легальны на улице и в доме, но уличные детали (сосульки, сугробы, мороз) — только на улице или в окне.
+Сезон: ${season}. Идеи обязаны учитывать сезон, но сезон — не меню готовых предметов: придумывай свежую деталь для каждой идеи. Уличные детали (сосульки, сугробы, мороз) — только на улице или в окне.
 ${currentData.timeOfDay !== "any" ? `ВРЕМЯ СУТОК: ${TIME_RU[currentData.timeOfDay]}. Все пять идей происходят строго в это время суток.` : "ВРЕМЯ СУТОК: выбери одно на весь пост и держи его во всех сценах идей."}
 ${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: ${(placeFind(currentData.place) || {}).ru || currentData.place}. Все пять идей происходят строго в этом месте.${placeDescription(currentData.place) ? `\n\nДЕКОРАЦИИ МЕСТА (что реально есть в этом месте):\n${placeDescription(currentData.place)}\n\nИдеи опираются только на перечисленные в описании предметы и конструкцию места. Не придумывай деталей, которых нет в описании.` : ""}` : ""}
 
@@ -298,7 +298,8 @@ ${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: ${(placeFind(curre
 - Других животных описывай абстрактно: без имён и деталей породы — художник нарисует их в том же стиле.
 - Другие животные — соседи, а не жильцы. Собака, белка, голубь живут в своих местах (двор, дерево, крыша), а не в доме кота. В доме кота — только кот.
 
-МЕСТО — ЭТО ДЕКОРАЦИИ, А НЕ АДРЕС: используй только то, что реально есть в этом месте. Уличные сезонные детали (сосульки, сугробы, снежинки, мороз, лёд, пар изо рта) — только на улице или в окне. Праздничный декор (ёлка, гирлянды, коробки, венки) легален в любом помещении дома, включая подвал.
+МЕСТО — ЭТО ДЕКОРАЦИИ, А НЕ АДРЕС: используй только то, что реально есть в этом месте. Уличные сезонные детали (сосульки, сугробы, снежинки, мороз, лёд, пар изо рта) — только на улице или в окне. ${holidayBlockRu()}
+МЕСТО ПОД СЕЗОН: сезон действует и на само место. Детали описания места, несовместимые с сезоном, заменяются сезонным состоянием: трава — под снегом или вышедшая сквозь него; открытое место зимой — заснеженное целиком, кроме участков, где снег не лежит (обрывы, протоптанные тропы). Противоречие «место × сезон» решается в пользу сезона. Сезон перекрашивает только открытое пространство и вид через окна — интерьеры закрытых помещений сезон не меняет, они остаются как в описании.
 
 ГДЕ СМЕШИТ (легальные источники юмора):
 1. Инстинкт побеждает интеллект: кот влез, вцепился, затаился — потом разбирается с последствиями.
@@ -378,6 +379,19 @@ function seasonDecorNote() {
   return (m === 11 || m === 0)
     ? "ПРАЗДНИЧНЫЙ ДЕКОР: сейчас декабрь или январь — праздничный декор из описаний легален, если сюжет праздничный."
     : "ПРАЗДНИЧНЫЙ ДЕКОР: сейчас не декабрь и не январь — праздничного декора в описаниях нет, игнорируй его.";
+}
+function holidayActive() {
+  const d = new Date();
+  const m = d.getMonth(), day = d.getDate();
+  if (m === 10 && day >= 20) return true; // с 20 ноября
+  if (m === 11) return true;              // весь декабрь
+  if (m === 0 && day <= 14) return true;  // январь по 14-е
+  return false;
+}
+function holidayBlockRu() {
+  return holidayActive()
+    ? "ПРАЗДНИЧНЫЙ ПЕРИОД (20 ноября — 14 января): праздничный декор присутствует по умолчанию в доме (все помещения и двор), в парке и в городе — ёлка, гирлянды, огоньки в окнах, венки, подарочные коробки; декор согласован между кадрами. В ЛЕСУ, В ГОРАХ И НА ПЛЯЖЕ декора нет — природа не наряжена. Кот по умолчанию носит новогоднюю шапку (красная трикотажная с белым помпоном) ВЕЗДЕ, включая лес и горы; шапка может быть снята только если сюжет явно требует (купание, сон, сюжетная причина)."
+    : "ПРАЗДНИЧНОГО ДЕКОРА НЕТ (вне периода 20 ноября — 14 января): ёлки, гирлянды, огоньки, венки, подарочные коробки и новогодняя шапка запрещены, даже если сезон — зима.";
 }
 function seasonOf(month) {
   if (month === 12 || month <= 2) return "зима";
@@ -517,6 +531,8 @@ function buildStoryboardPrompt() {
 - Сезон вне действия — фон без акцентов: за окном зимой снег, летом зелень, без выделения. Не подчёркивай дату, месяц или «скоро праздник» нигде.
 - Сезон в действии (сугроб, ветер, лужа как помеха) — событие кадра: акцент на нём обязателен, он и есть яркость кадра 3 «Против стихии».
 - Сезон один для всей страницы. Время суток — по правилу ВРЕМЯ СУТОК выше, своё поле "time_of_day" у каждого кадра.
+- ${holidayBlockRu()}
+- МЕСТО ПОД СЕЗОН: сезон действует и на само место — открытое пространство зимой заснежено целиком (кроме участков, где снег не лежит: обрывы, протоптанные тропы); интерьеры закрытых помещений сезон не меняет; вид через окна — по сезону. Противоречие «место × сезон» решается в пользу сезона.
 
 ДРАМАТУРГИЯ (самая важная часть, обязательна):
 - Кадры — не четыре открытки, а одна история: кадр N+1 ПРОДОЛЖАЕТ там, где закончился кадр N, но состояние сцены изменилось — новая фаза, не повтор. Место меняется, только когда история требует.
@@ -805,7 +821,7 @@ PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with firepl
 
 STYLE REFERENCE: ${styleRefText}
 
-SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red knitted winter hat with a white pompom by default in EVERY panel, in any location; the hat may be removed only when the scene clearly requires it (bathing, sleeping, story reason). Use the style reference for the hat." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
 
 STORY:
 - Idea: ${T.idea || currentIdea}
