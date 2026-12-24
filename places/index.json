@@ -7,5 +7,7 @@
   { "name": "hallway", "ru": "прихожая", "group": "house", "label": "front hallway (inside, by the front door)", "keys": ["прихожая", "прихожей", "прихожую", "коридор", "вешалк"] },
   { "name": "attic", "ru": "чердак", "group": "house", "label": "attic", "keys": ["чердак", "чердаке", "чердаком", "мансард"] },
   { "name": "basement", "ru": "подвал", "group": "house", "label": "basement", "keys": ["подвал", "подвале", "погреб", "верстак"] },
-  { "name": "park", "ru": "парк", "group": "park", "label": "small suburban park with a path and a bench", "keys": ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"] }
+  { "name": "park", "ru": "парк", "group": "park", "label": "small suburban park with a path and a bench", "keys": ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"] },
+  { "name": "forest_clearing", "ru": "поляна в лесу", "group": "mountains", "label": "open forest clearing with a large spreading tree and coniferous forest", "keys": ["полян", "лесу", "лес", "валун", "пней", "пень", "хвойн"] },
+  { "name": "forest_cliff_path", "ru": "тропа над обрывом", "group": "mountains", "label": "forest cliff path with a large tree, a dirt trail and a rocky cliff", "keys": ["обрыв", "обрыве", "обрыва", "утёс", "утес", "тропа", "тропе", "тропу", "тропинк", "скал", "кромк"] }
 ]
