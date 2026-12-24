@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.5.6";
+const WIZARD_VERSION = "1.6.0";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
@@ -81,7 +81,7 @@ const RUBRICS = {
     negative: "Без катастроф и пострадавших. Кот не спасает мир и не побеждает стихию — он лишь сохраняет лицо исследователя. Бытовая мелочь ломает позу, а не жизнь."
   },
   "Соседи": {
-    formula: "Межвидовая коммуникация. Кот считает себя элитой территории, но другие животные ведут себя непредсказуемо: их логика ломает его планы. Ключ: кот пытается договориться или победить другое животное (соседского пса, наглого голубя, кошку) — и проигрывает или оказывается неправ.",
+    formula: "Межвидовая коммуникация. Кот считает себя элитой территории, но другие животные ведут себя непредсказуемо: их логика ломает его планы. Ключ: кот пытается договориться или победить другое животное (соседского пса, наглого голубя, кошку) — и проигрывает или оказывается неправ. СОСЕДИ — ЭТО СТОЛКНОВЕНИЯ ХАРАКТЕРОВ: главный источник смешного — соседская логика ломает план кота. Договориться, подружиться или познакомиться — тоже легально; слабой бывает не «дипломатия», а пустой обмен, где сосед просто принял услугу и ушёл. Исход может быть любым: кот проиграл — смешно; коту нежданно повезло — тоже смешно; сцена просто сложилась хорошо — это милота, ей тоже место. КОТ МОЖЕТ ПРОИГРАТЬ — ЭТО СМЕШНО: голубь на голове, белка убежала, пёс перетянул — кот остался ни с чем. Проигрыш легален и работает.",
     negative: "Животные — только абстрактные типажи (собака, белка, голубь, кошка), без имён и деталей породы. Людей в мире нет. Без катастроф и жестокости."
   },
   "Миссии": {
@@ -122,6 +122,7 @@ const PLACE_REFS = [
 ];
 let PLACE_INDEX = null;        // [{name, ru, group, label, keys}] из places/index.json (если загрузился)
 const PLACE_DESCRIPTIONS = {}; // name -> текст описания локации (null, если файла нет)
+const PLACE_IMAGE_EXT = {};   // name -> реальное расширение картинки места (".jpeg"/".jpg"/".png", null если нет)
 function activePlaces() { return PLACE_INDEX || PLACE_REFS; }
 function placeFind(name) { return activePlaces().find(p => p.name === name) || PLACE_REFS.find(p => p.name === name) || null; }
 function placeFilePath(p, ext) { return PLACES_BASE + (p.group ? p.group + "/" : "") + p.name + ext; }
@@ -155,6 +156,15 @@ async function ensurePlaceDescriptions(names) {
       const r = await fetch(placeFilePath(p, ".txt"), { cache: "no-cache" });
       if (r.ok) PLACE_DESCRIPTIONS[n] = stripHtmlWrapper(await r.text());
     } catch (e) { /* описания нет — работаем без него */ }
+    if (!(n in PLACE_IMAGE_EXT)) {
+      for (const ext of [".jpeg", ".jpg", ".png"]) {
+        try {
+          const rr = await fetch(placeFilePath(p, ext), { method: "HEAD", cache: "no-cache" });
+          if (rr.ok) { PLACE_IMAGE_EXT[n] = ext; break; }
+        } catch (e) { /* пробуем следующее расширение */ }
+      }
+      if (!(n in PLACE_IMAGE_EXT)) PLACE_IMAGE_EXT[n] = null; // картинки места нет — референс не отправляем
+    }
   }));
 }
 function placeDescription(name) { return PLACE_DESCRIPTIONS[name] || null; }
@@ -327,6 +337,7 @@ ${rubricExamples(r)}
 - Сравнение не заменяет образ: смешное и образ должны жить в видимой сцене, а не в сравнении. Если шутка живёт только в «как X» — она не нарисована: художник нарисует кота на стеллаже, а не Эверест, и величие уйдёт. Образ — это то, что видно в кадре, а не то, с чем это сравнили.
 - Проверка на масштаб: все предметы в идее должны быть соразмерны коту — двуногому, ростом примерно с человека. Прятки и опоры — только крупные: шкаф, сундук, штабель коробок, дверь, лестница. Нельзя прятаться за горшком, кружкой, книгой; нельзя опираться на стул как на подоконник, если стул по росту коту по колено. Если предмет из описания локации меньше кота — он не может быть укрытием или опорой.
 - Проверка дублей: если две идеи отличаются только местом или используют один тип физики (скольжение, вес, звук) — это одна идея, а не две.
+- Проверка на дубль по соседу: задай к каждой идее вопрос «кто главный сосед в сцене». Если у двух идей ответ совпадает — это одна идея, а не две, даже если механики разные. Сосед — это не предмет и не физика, а то, кто из соседей в сцене главный.
 - Проверка на дубль по роли: задай к каждой идее вопрос «какую роль кот играет в этой сцене». Если у двух идей ответ на вопрос совпадает — это одна идея, а не две, даже если предметы и механики разные. Роль — это не предмет и не физика, а то, кем кот является в сцене.
 - Не используй слово «быт» и однокоренные в тексте идей.
 
@@ -811,10 +822,8 @@ PRINCIPLES:
 - SCALE LOCK: the cat is about the size of a human (bipedal, adult cat). In every panel the cat must be proportionate to the room: door, window, shelves, ladder — the cat cannot be larger than the furniture. If the panel shows a close-up of the cat, the background must be zoomed in too — do not show the whole room behind a giant cat.
 - DEFEAT ENDING: if the storyboard says the cat accepts defeat, draw him accepting the situation with a proud, calm face (e.g., sitting inside the box, wearing the hat). No sadness, no tears, no pity — it must look like the cat's own choice.
 - DYNAMIC MOVEMENT: draw the character in the MIDDLE of the action (mid-step, mid-pull, mid-fall), not as a static pose. When the cat moves, the background moves with him: objects behind him slide away, objects he approaches grow slightly larger. The final dignified panel stays still.
-${singlePanel
-  ? "- The neon sign \"CATON\" may appear in the background if it fits the place."
-  : `- Panel 1 sets the scene; panel 2 grows the friction; panel 3 is THE PEAK — the biggest moment; panel 4 is the happy, dignified ending.
-- The neon sign "CATON" is visible in at least two panels.`}
+- BRAND SIGN: the neon sign "CATON" is the brand watermark of the blog — it MUST be visible on every image. It appears exactly ONCE per image: somewhere on the page (on a wall in the background of one panel, or on the page itself) — not in every panel.
+${singlePanel ? "- Panel 1 sets the scene; the single panel is a quiet whole-page scene." : "- Panel 1 sets the scene; panel 2 grows the friction; panel 3 is THE PEAK — the biggest moment; panel 4 is the happy, dignified ending."}
 - Emotions change visibly from panel to panel, following the storyboard.
 ${getEmotionGuideEn()}
 - The cat may look SILLY and endearing — instincts, stubbornness and physics betray him constantly; that is his nature. Forbidden: frantic panic, grimacing, clowning for an audience. The cat never knows he is funny. Even shock stays composed.
@@ -882,7 +891,7 @@ generateComicBtn.addEventListener("click", async () => {
     prompt: buildImagePrompt(placeRefs, model, T),
     input_references: [
       { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
-      ...placeRefs.map(p => ({ image_url: placeFilePath(p, ".jpeg") })),
+      ...placeRefs.filter(p => PLACE_IMAGE_EXT[p.name] !== null).map(p => ({ image_url: placeFilePath(p, PLACE_IMAGE_EXT[p.name] || ".jpeg") })),
       { image_url: STYLE_REF_URL }
     ],
     n: 1,
