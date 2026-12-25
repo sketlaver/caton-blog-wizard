@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.6.3";
+const WIZARD_VERSION = "1.6.4";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -89,8 +89,8 @@ const RUBRICS = {
     negative: "Без аномалий мира и катастроф: мешает только физика и ситуация. Цель кота — своя, никакого товара. Провал — заслуженный и образный. В «Миссиях» кот действует один. Других животных (собак, кошек, белок) в кадре нет — они живут в рубрике «Соседи». Если цель требует участия другого животного — это не «Миссия»."
   },
   "Дневниковые зарисовки": {
-    formula: "Один кадр — абсурдность обыденного: кот существует нелепо или мило, но с полной уверенностью, что так и надо. Это не история в четыре кадра, а один живой момент дня.",
-    negative: "Это один кадр, не четыре. Без сюжета и развязки: сцена живёт сама. Милота легальна."
+    formula: "Абсурдность обыденного: кот существует нелепо или мило, но с полной уверенностью, что так и надо. Формат любой: одна панель — один живой момент дня; четыре панели — четыре ОТДЕЛЬНЫХ момента одной обыденности, без единого сюжета и развязки: каждый кадр живёт сам, это разные мгновения одного дня, а не история с началом и концом.",
+    negative: "Без сюжета и развязки: сцена живёт сама, даже в четырёх кадрах. Милота легальна. Без перегруза событиями — зарисовка остаётся зарисовкой."
   }
 };
 function rubricPromptText(r) {
@@ -107,6 +107,7 @@ const SEED_SUBJECTS = ["зеркало", "клубок ниток", "пузыр�
 // ---------- Библиотека мест (референсы) ----------
 const PLACES_BASE = "https://sketlaver.github.io/caton-blog-wizard/places/";
 const STYLE_REF_URL = "https://sketlaver.github.io/caton-blog-wizard/style_ref.png";
+const HAT_REF_URL = "https://sketlaver.github.io/caton-blog-wizard/hat_ref.jpg";
 const GROUP_RU = { house: "Дом", town: "Городок", park: "Парк", mountains: "Горы и лес", beach: "Пляж и море" };
 // Резервный список: используется, если places/index.json недоступен
 const PLACE_REFS = [
@@ -291,7 +292,7 @@ async function surpriseMe() {
   try {
     // случайные выборы из тех же списков, где выбирает пользователь — НЕ выбор ИИ
     const rubric = pickRandom(Object.keys(RUBRICS));
-    const panels = rubric === "Дневниковые зарисовки" ? "1" : "4";
+    const panels = Math.random() < 0.1 ? "1" : "4";
     let placePool = activePlaces().map(p => p.name);
     if (!placePool.length) placePool = Array.from(placeSelect.options).map(o => o.value).filter(v => v !== "any");
     const place = pickRandom(placePool);
@@ -912,7 +913,7 @@ PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with firepl
 
 STYLE REFERENCE: ${styleRefText}
 
-SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red knitted winter hat with a white pompom by default in EVERY panel, in any location; the hat may be removed only when the scene clearly requires it (bathing, sleeping, story reason). The hat must match the STYLE reference: copy ONLY the hat from it (shape, color, pompom) — never the pose, camera angle or composition. MANDATORY: when the hat is worn, the cat's ears must NOT be visible or drawn anywhere — the hat covers them completely; show mood through eyes, mouth and body posture. The whiskers on the muzzle are always visible — the hat never covers them." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the time of day is evening: depict a golden SUNSET more often than darkness (low sun, warm orange-gold light); darkness only when the story truly requires night. Dramatic cinematic effects named in the frames (darkened background, spotlight beam on the cat, cracked ground after a jump, wind tearing something away, snow falling from a branch) are MANDATORY and clearly visible — they are part of the event, not decoration; otherwise camera, pose and light stay free with you. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red knitted winter hat with a white pompom by default in EVERY panel, in any location; the hat may be removed only when the scene clearly requires it (bathing, sleeping, story reason). The hat is a red Santa-style hat with a long folded tail ending in a large white pompom. Use the hat_ref image as the ONLY source of the hat (shape, color, trim, pompom) — take ONLY the hat from it, ignore whatever is wearing it; keep the SAME hat identical in all frames. Never the pose, camera angle or composition from the reference. MANDATORY: when the hat is worn, the cat's ears must NOT be visible or drawn anywhere — the hat covers them completely; show mood through eyes, mouth and body posture. The whiskers on the muzzle are always visible — the hat never covers them." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the time of day is evening: depict a golden SUNSET more often than darkness (low sun, warm orange-gold light); darkness only when the story truly requires night. Dramatic cinematic effects named in the frames (darkened background, spotlight beam on the cat, cracked ground after a jump, wind tearing something away, snow falling from a branch) are MANDATORY and clearly visible — they are part of the event, not decoration; otherwise camera, pose and light stay free with you. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
 
 STORY:
 - Idea: ${T.idea || currentIdea}
@@ -999,6 +1000,7 @@ generateComicBtn.addEventListener("click", async () => {
     input_references: [
       { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
       ...placeRefs.filter(p => PLACE_IMAGE_EXT[p.name] !== null).map(p => ({ image_url: placeFilePath(p, PLACE_IMAGE_EXT[p.name] || ".jpeg") })),
+      ...(holidayActive() ? [{ image_url: HAT_REF_URL }] : []),
       { image_url: STYLE_REF_URL }
     ],
     n: 1,
