@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.6.6";
+const WIZARD_VERSION = "1.6.7";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -906,6 +906,8 @@ function buildImagePrompt(placeRefs, modelId, T) {
     ? `Single-panel illustration on a PURE WHITE page. Vertical 3:4. One complete scene fills the whole page: no panel borders, no gutters, no grid, no page layout. ${styleLine}`
     : `Comic book page, FOUR panels on a PURE WHITE page with visible gutters between panels. Vertical 3:4. ${styleLine}`}
 
+BRAND SIGN (HIGHEST PRIORITY): the red neon sign "CATON" is the blog's brand mark — it MUST be visible in EVERY image, exactly ONCE. Place it naturally: on a wall in the background of one panel, on the page itself, or in a window reflection. If it comes down to choosing between a special effect and the sign — keep the sign.
+
 CHARACTER (match the FIRST attached reference photo EXACTLY):
 ${getCatReference()}
 
@@ -930,7 +932,6 @@ PRINCIPLES:
 - SCALE LOCK: the cat is about the size of a human (bipedal, adult cat). In every panel the cat must be proportionate to the room: the cat cannot be larger than the furniture. SIZE ANCHORS — measure by what is actually in the scene: standing, the top of the cat's head is about half the height of a full door; sitting on the floor, the cat is about as tall as a sofa's armrest; sitting on furniture, the cat is proportionate to that furniture; the ceiling is far above the cat's head. Never taller than the sofa, never wider than the doorway. If the scene has small openings (attic hatch, basement window), do not shrink the cat to fit them — measure by the full-size furniture around instead. If the panel shows a close-up of the cat, the background must be zoomed in too — do not show the whole room behind a giant cat.
 - DEFEAT ENDING: if the storyboard says the cat accepts defeat, draw him accepting the situation with a proud, calm face (e.g., sitting inside the box, wearing the hat). No sadness, no tears, no pity — it must look like the cat's own choice.
 - DYNAMIC MOVEMENT: draw the character in the MIDDLE of the action (mid-step, mid-pull, mid-fall), not as a static pose. When the cat moves, the background moves with him: objects behind him slide away, objects he approaches grow slightly larger. The final dignified panel stays still.
-- BRAND SIGN: the neon sign "CATON" is the blog's brand — an EASTER EGG, not a requirement. The artist decides freely whether to include it and where: somewhere it fits naturally (a wall in the background, a window reflection, a shelf edge) — at most ONCE per image, in one panel only. If it does not fit the scene, it may be absent entirely. Never distort the composition or the action to fit the sign.
 ${singlePanel ? "- Panel 1 sets the scene; the single panel is a quiet whole-page scene." : "- Panel 1 sets the scene; panel 2 grows the friction; panel 3 is THE PEAK — the biggest moment; panel 4 is the happy, dignified ending."}
 - Emotions change visibly from panel to panel, following the storyboard.
 ${getEmotionGuideEn()}
