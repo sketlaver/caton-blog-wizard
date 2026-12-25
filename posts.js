@@ -12,11 +12,11 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.6.1";
+const WIZARD_VERSION = "1.6.3";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
-  { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
-  { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — проверяем)" }
+  { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
+  { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" }
 ];
 
 // ---------- Элементы (id из index.html) ----------
@@ -247,6 +247,93 @@ backBtn.addEventListener("click", () => {
   step1.style.display = "block";
 });
 
+// ---------- УДИВИ МЕНЯ: случайный пост одной кнопкой (по спецификации пользователя) ----------
+(function ensureSurpriseBtn() {
+  const sBtn = document.createElement("button");
+  sBtn.id = "surpriseBtn";
+  sBtn.textContent = "🎲 Удиви меня";
+  sBtn.style.cssText = "width:100%;padding:12px;margin-top:8px;background:#e53935;color:#ffffff;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:15px;";
+  nextBtn.parentNode.insertBefore(sBtn, nextBtn);
+  const box = document.createElement("div");
+  box.id = "surpriseBox";
+  box.style.cssText = "display:none;margin-top:12px;";
+  const st = document.createElement("div");
+  st.id = "surpriseStatus";
+  st.style.cssText = "font-size:15px;color:#555;text-align:center;padding:12px;";
+  box.appendChild(st);
+  const out = document.createElement("div");
+  out.id = "surpriseOut";
+  out.style.cssText = "background:#ffffff;border-radius:12px;padding:8px;box-sizing:border-box;";
+  box.appendChild(out);
+  nextBtn.parentNode.insertBefore(box, nextBtn.nextSibling);
+})();
+
+function waitUntil(cond, ms, step) {
+  return new Promise((resolve, reject) => {
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      if (cond()) { clearInterval(timer); resolve(true); }
+      else if (Date.now() - t0 > (ms || 180000)) { clearInterval(timer); reject(new Error("жду ответа слишком долго")); }
+    }, step || 200);
+  });
+}
+
+function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+async function surpriseMe() {
+  const sBtn = document.getElementById("surpriseBtn");
+  const st = document.getElementById("surpriseStatus");
+  const out = document.getElementById("surpriseOut");
+  sBtn.disabled = true;
+  document.getElementById("surpriseBox").style.display = "block";
+  out.innerHTML = "";
+  st.textContent = "думаю...";
+  try {
+    // случайные выборы из тех же списков, где выбирает пользователь — НЕ выбор ИИ
+    const rubric = pickRandom(Object.keys(RUBRICS));
+    const panels = rubric === "Дневниковые зарисовки" ? "1" : "4";
+    let placePool = activePlaces().map(p => p.name);
+    if (!placePool.length) placePool = Array.from(placeSelect.options).map(o => o.value).filter(v => v !== "any");
+    const place = pickRandom(placePool);
+    rubricSelect.value = rubric;
+    panelSelect.value = panels;
+    timeOfDaySelect.value = "any"; // время — один раз, «любое»: сюжет сам ведёт свет по кадрам
+    placeSelect.value = place;
+    nextBtn.click();
+    step2.style.display = "none";
+    step1.style.display = "block";
+    await waitUntil(() => ideas.length > 0 || errorEl.textContent !== "");
+    if (errorEl.textContent) throw new Error("идеи не пришли: " + errorEl.textContent);
+    const pick = pickRandom(ideas);
+    currentIdeaTitle = pick.title || "";
+    currentIdea = pick.text;
+    document.querySelectorAll("#ideas .idea").forEach(c => c.style.background = "#fff");
+    genStoryboardBtn.click();
+    await waitUntil(() => currentStoryboard.length > 0 || storyboardError.textContent !== "");
+    if (storyboardError.textContent) throw new Error("раскадровка не пришла: " + storyboardError.textContent);
+    approveStoryboardBtn.click();
+    st.textContent = "думаю... рисую картинку (это минута-две)";
+    comicResult.innerHTML = "";
+    comicError.textContent = "";
+    generateComicBtn.click();
+    await waitUntil(() => comicResult.querySelector("img") !== null || comicError.textContent !== "", 300000);
+    if (comicError.textContent) throw new Error("картинка: " + comicError.textContent);
+    const img = document.createElement("img");
+    img.src = comicResult.querySelector("img").src;
+    img.style.cssText = "width:100%;border-radius:12px;display:block;box-sizing:border-box;";
+    out.appendChild(img);
+    st.textContent = "Готово! Вот случайный пост.";
+  } catch (e) {
+    st.textContent = "Не получилось: " + e.message + " — нажми ещё раз";
+  } finally {
+    sBtn.disabled = false;
+  }
+}
+
+(function bindSurpriseBtn() {
+  document.getElementById("surpriseBtn").addEventListener("click", surpriseMe);
+})();
+
 function buildLifeIdeaPrompt() {
   const r = currentData.rubric;
   const seedMechanic = SEED_MECHANICS[Math.floor(Math.random() * SEED_MECHANICS.length)];
@@ -270,13 +357,13 @@ function buildLifeIdeaPrompt() {
 
 Но образ должен быть физически изобразим: кот, предмет, одно действие, которое можно нарисовать одной картинкой. «Кот в раме как портрет» — изобразимо. «Кот чувствует себя капитаном» — нет. Образ — это то, что видно, а не то, что ощущается.
 
-НИЧЕГО НЕ ПРИХОДИТ В КАДР САМО. Предмет есть в сцене по одной из двух причин: (а) он был с самого начала — в описании места или в предыдущих кадрах, и тогда он обязан соответствовать месту; (б) его принёс, достал или использует кот — в идее видно, как он появился. Всё, что появилось без причины, — запрещено. Подготовка до начала сцены законна: если в идее сказано, что кот принёс предмет заранее, он может стоять на месте уже в первом кадре.
+НИЧЕГО НЕ ПРИХОДИТ В КАДР САМО. Предмет есть в сцене по одной из двух причин: (а) он был с самого начала — в описании места или в предыдущих кадрах, и тогда он обязан соответствовать месту; (б) его принёс, достал или использует кот — в идее видно, как он появился. Всё, что появилось без причины, — запрещено. Подготовка до начала сцены законна: если в идее сказано, что кот принёс предмет заранее, он может стоять на месте уже в первом кадре. Причина появления предмета должна быть физически возможной и правдоподобной для места и сезона: нельзя принести или достать то, что нельзя носить в руках (пузырь, тень, запах, звук, отражение). Такие предметы либо рождаются на месте — если это правдоподобно здесь и сейчас (никто не надувает мыльные пузыри в зимнем лесу), — либо исключаются.
 
 Предмет не обязателен. Сцена может держаться на одном коте и одном месте: кот у окна, кот на балке, кот в засаде. Если предмет есть — он появляется по правилу появления. Если предмета нет — это законно: кот сам может быть событием (поза, взгляд, затаивание). Не приклеивай предмет ради правила; приклеенный без причины предмет — мёртвая деталь.
 
 ${formatLine}
 Сезон: ${season}. Идеи обязаны учитывать сезон, но сезон — не меню готовых предметов: придумывай свежую деталь для каждой идеи. Уличные детали (сосульки, сугробы, мороз) — только на улице или в окне.
-${currentData.timeOfDay !== "any" ? `ВРЕМЯ СУТОК: ${TIME_RU[currentData.timeOfDay]}. Все пять идей происходят строго в это время суток.` : "ВРЕМЯ СУТОК: выбери одно на весь пост и держи его во всех сценах идей."}
+${currentData.timeOfDay !== "any" ? `ВРЕМЯ СУТОК: ${TIME_RU[currentData.timeOfDay]}. Все пять идей происходят строго в это время суток.` : "ВРЕМЯ СУТОК: выбери одно на весь пост и держи его во всех сценах идей."} Если время — вечер, это в первую очередь ЗАКАТ: низкое солнце, золотой свет; тёмный вечер — только если сюжет требует темноты. Дуга дня легальна: кот может выбраться днём и остаться до заката.
 ${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: ${(placeFind(currentData.place) || {}).ru || currentData.place}. Все пять идей происходят строго в этом месте.${placeDescription(currentData.place) ? `\n\nДЕКОРАЦИИ МЕСТА (что реально есть в этом месте):\n${placeDescription(currentData.place)}\n\nИдеи опираются только на перечисленные в описании предметы и конструкцию места. Не придумывай деталей, которых нет в описании.` : ""}` : ""}
 
 РУБРИКА: ${r}
@@ -527,7 +614,7 @@ function buildStoryboardPrompt() {
 
 КОНТЕКСТ СЦЕНЫ (табличка — заполни и держи на всю страницу):
 - Сейчас ${monthName} (${season}). Учитывай контекст месяца по смыслу: декабрь и январь — новогоднее время (ёлки, подарки, украшения уместны), июнь — лето и так далее.
-- ВРЕМЯ СУТОК: ${currentData.timeOfDay !== "any" ? `зафиксировано пользователем — ${TIME_RU[currentData.timeOfDay]} во ВСЕХ кадрах, не менять.` : `назначай ПО КАЖДОМУ КАДРУ сам, поле "time_of_day" в каждом кадре. Если сюжет растянут во времени (путешествие, дорога, ожидание) — выстраивай дугу времени суток; последовательность времени между кадрами — естественная (ночь → рассвет → день, вечер → ночь); дуга не обязательна — все кадры могут быть в одном времени, и история может начинаться ночью, не обязательно с утра.`} Праздничный сюжет — это когда ёлка, гирлянда или подарок — объект действия кота, а не фон: кот проходит мимо ёлки — это фон, дневной свет допустим; кот вешает игрушку или крадётся к подарку — действие вечером или ночью, огни горят, свет тёплый и красивый, дневной свет — ошибка. Если кот касается, обнюхивает или трогает объект — это объект действия, даже если он стоит на фоне.
+- ВРЕМЯ СУТОК: ${currentData.timeOfDay !== "any" ? `зафиксировано пользователем — ${TIME_RU[currentData.timeOfDay]} во ВСЕХ кадрах, не менять.` : `назначай ПО КАЖДОМУ КАДРУ сам, поле "time_of_day" в каждом кадре. Если сюжет растянут во времени (путешествие, дорога, ожидание) — выстраивай дугу времени суток; последовательность времени между кадрами — естественная (ночь → рассвет → день, вечер → ночь); дуга не обязательна — все кадры могут быть в одном времени, и история может начинаться ночью, не обязательно с утра.`} Вечер — это в первую очередь ЗАКАТ: низкое солнце, золотой и оранжевый свет; тёмный вечер — только если сюжет требует темноты. Праздничный сюжет — это когда ёлка, гирлянда или подарок — объект действия кота, а не фон: кот проходит мимо ёлки — это фон, дневной свет допустим; кот вешает игрушку или крадётся к подарку — действие вечером или ночью, огни горят, свет тёплый и красивый, дневной свет — ошибка. Если кот касается, обнюхивает или трогает объект — это объект действия, даже если он стоит на фоне.
 - Сезон вне действия — фон без акцентов: за окном зимой снег, летом зелень, без выделения. Не подчёркивай дату, месяц или «скоро праздник» нигде.
 - Сезон в действии (сугроб, ветер, лужа как помеха) — событие кадра: акцент на нём обязателен, он и есть яркость кадра 3 «Против стихии».
 - Сезон один для всей страницы. Время суток — по правилу ВРЕМЯ СУТОК выше, своё поле "time_of_day" у каждого кадра.
@@ -563,19 +650,22 @@ function buildStoryboardPrompt() {
 
 ${climax}
 
-РАКУРСЫ, ПОЗЫ И СПЕЦЭФФЕКТЫ — НА УСМОТРЕНИЕ ХУДОЖНИКА:
-- Ты описываешь только ЧТО происходит в кадре (поле "action"), ГДЕ (поле "place") и эмоцию кота (поле "mood"). Ракурс, поза, свет и спецэффекты — решение художника: он выберет их сам.
-- Действие описывай физически изобразимо и живо: не «кот напуган», а «кот вцепился зубами в ствол, его несёт к потолку». Стихию или эффект упоминай в action только если это само событие кадра («столб пара из увлажнителя», «волна пены»), а не как указание по рисованию.
+РАКУРСЫ И ПОЗЫ — СВОБОДА ХУДОЖНИКА, ЭФФЕКТЫ — РЕШЕНИЕ РАСКАДРОВЩИКА. Художник творит свободно: не зажимай его деталями и запретами — ты говоришь, ЧТО происходит, он решает, КАК это выглядит.
+- Ты описываешь ЧТО происходит в кадре (поле "action"), ГДЕ (поле "place") и эмоцию кота (поле "mood"). Ракурс и поза — решение художника.
+- КИНОЭФФЕКТ ДРАМЫ РЕШАЕТ РАСКАДРОВЩИК: исходя из сюжета ты решаешь, какой кадр заслуживает эффект, и описываешь его в action как происходящее: фон меркнет в темноту, на кота падает луч прожектора, земля трескается под прыжком, ветер срывает предмет с головы, снег осыпается с ветки. Эффект — часть события, а не украшение; один эффект — на кульминационное событие, не в каждом кадре. Это работает в любой рубрике, включая «Дневниковые зарисовки».
+- Действие описывай физически изобразимо и живо: не «кот напуган», а «кот вцепился зубами в ствол, его несёт к потолку». Стихию или след (пар, брызги, полосы скольжения) упоминай в action, когда это само событие кадра («столб пара из увлажнителя», «волна пены»), а не как указание по рисованию.
 
 ${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: зафиксировано пользователем — ${(placeFind(currentData.place) || {}).ru || currentData.place}. ВСЕ кадры происходят строго в этом месте — за его пределы не выходить.
 ${placeDescription(currentData.place) ? `ДЕКОРАЦИИ ЛОКАЦИИ (что реально есть в этом месте):
 ${placeDescription(currentData.place)}
 
-НИЧЕГО НЕ ПРИХОДИТ В КАДР САМО. Предмет в кадре появляется по одной из двух причин: (а) он был с самого начала — в описании места или в предыдущих кадрах, и тогда он обязан соответствовать месту; (б) его принёс, достал или использует кот — в идее видно, как он появился. Принесённое за кадром легально: если в идее сказано, что кот принёс или достал предмет до начала сцены, предмет законно присутствует в первом кадре уже на месте — раскадровка не обязана показывать доставку. Правило запрещает только беспричинное появление: когда ни идея, ни предыдущие кадры не объясняют, откуда предмет. Проверка для кадров 2–4: предмет в кадре N либо был в кадре N−1, либо появляется видимым действием. Для кадра 1 достаточно причины из идеи.
+НИЧЕГО НЕ ПРИХОДИТ В КАДР САМО. Предмет в кадре появляется по одной из двух причин: (а) он был с самого начала — в описании места или в предыдущих кадрах, и тогда он обязан соответствовать месту; (б) его принёс, достал или использует кот — в идее видно, как он появился. Принесённое за кадром легально: если в идее сказано, что кот принёс или достал предмет до начала сцены, предмет законно присутствует в первом кадре уже на месте — раскадровка не обязана показывать доставку. Правило запрещает только беспричинное появление: когда ни идея, ни предыдущие кадры не объясняют, откуда предмет. Проверка для кадров 2–4: предмет в кадре N либо был в кадре N−1, либо появляется видимым действием. Для кадра 1 достаточно причины из идеи. Причина появления предмета должна быть физически возможной и правдоподобной для места и сезона: нельзя принести или достать то, что нельзя носить в руках (пузырь, тень, запах, звук, отражение). Такие предметы либо рождаются на месте — если это правдоподобно здесь и сейчас (никто не надувает мыльные пузыри в зимнем лесу), — либо исключаются.
 
 ДЕКОРАЦИИ НЕ МУТИРУЮТ: цвет, размер и вид предмета из описания места остаются как в описании. Предмет из описания не видоизменяется — он остаётся тем, чем был.
 
 ПРОВЕРКА ИСПОЛНИМОСТИ КАДРА: в описании каждого кадра видно, КАК кот это делает — поза, направление движения, где голова относительно предмета. «Событие случилось» — не описание кадра: у каждого действия есть видимый механизм. Если в кадре «струя бьёт в лицо» — в описании сказано, как кот оказался над краном. Если в кадре «заваливается на спину» — в описании сказано, что он отпрянул или поскользнулся. Поза должна быть читаема: художник не придумывает геометрию сам.
+- УЧАСТНИК СОБЫТИЯ В КАДРЕ: если кадр описывает событие с соседом («голубь усаживается на шапку», «белка тянет за хвост») — сосед обязан быть виден в этом кадре. Событие с соседом без соседа — не описание кадра.
+- ПОЗА НЕ МЕНЯЕТСЯ БЕЗ ПРИЧИНЫ: если кот стоит в кадре 1 и по идее «терпит, не отрывая глаз от горизонта» — он стоит и в кадре 3. Смену позы (пригнулся, сел, упал) описывай только как видимое событие самого кадра, а не как фон. Поза кадра не должна противоречить соседним кадрам — художник рисует позу из описания, а не достраивает сам.
 
 ПРИЧИНА ПРОБЛЕМЫ ВИДНА: коллизия из идеи (вода холодная, пар горячий, скользко) обязана получить видимый признак в кадрах 2–3. Для жара маркер — пар; для холода — кристаллики в струе, дрожь, иней на каплях; для скользкого — полосы скольжения. Если проблему нельзя узнать с картинки — проблема не показана.
 ${seasonDecorNote()}
@@ -598,6 +688,7 @@ ${LAYOUT_LIBRARY.map(t => `- Шаблон ${t.ru}`).join("\n")}
 
 ЭМОЦИИ КОТА:
 - ЭМОЦИЯ — ПРО ЛИЦО: эмоция описывает лицо (глаза, уши, брови, рот), действие — тело и предмет. Не дублируй одно в другом: если «подбородок вверх» уже в действии, в эмоции его не повторяй.
+- ШАПКА И УШИ: если на коте шапка — уши в эмоциях не описываются вообще (они под шапкой); эмоция — через глаза, рот и позу тела. Усы на морде видны всегда, шапка их не закрывает.
 - Выражение морды уникально в каждом кадре и идёт ПО ДУГЕ истории: уверенный или ироничный в начале, раздражённый или недовольный при проблеме, недоумевающий или шокированный в катастрофе, восстанавливающий достоинство в финале.
 - Кот может быть нелепым и милым — инстинкты, упрямство и физика подводят его постоянно; это делает его котом.
 - Запрещено только: суетливая паника, гримасничанье, дурачество на публику. Кот никогда не понимает, что он смешной.
@@ -821,7 +912,7 @@ PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with firepl
 
 STYLE REFERENCE: ${styleRefText}
 
-SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red knitted winter hat with a white pompom by default in EVERY panel, in any location; the hat may be removed only when the scene clearly requires it (bathing, sleeping, story reason). The hat must match the STYLE reference: copy ONLY the hat from it (shape, color, pompom) — never the pose, camera angle or composition." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red knitted winter hat with a white pompom by default in EVERY panel, in any location; the hat may be removed only when the scene clearly requires it (bathing, sleeping, story reason). The hat must match the STYLE reference: copy ONLY the hat from it (shape, color, pompom) — never the pose, camera angle or composition. MANDATORY: when the hat is worn, the cat's ears must NOT be visible or drawn anywhere — the hat covers them completely; show mood through eyes, mouth and body posture. The whiskers on the muzzle are always visible — the hat never covers them." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the time of day is evening: depict a golden SUNSET more often than darkness (low sun, warm orange-gold light); darkness only when the story truly requires night. Dramatic cinematic effects named in the frames (darkened background, spotlight beam on the cat, cracked ground after a jump, wind tearing something away, snow falling from a branch) are MANDATORY and clearly visible — they are part of the event, not decoration; otherwise camera, pose and light stay free with you. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
 
 STORY:
 - Idea: ${T.idea || currentIdea}
