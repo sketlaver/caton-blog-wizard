@@ -31,8 +31,8 @@ const PROMPT_PLACE = [
   "— Структура описания: сначала общий вид (стиль, поверхность, свет), потом по зонам — левая часть, центр, правая часть, фон, передний план.",
   "",
   "Формат ответа (строго):",
-  "ИМЯ: <одно-два английских слова через подчёркивание, отражающие суть места; только латиница, цифры и подчёркивание, без пробелов>",
-  "ПАПКА: <английское имя группы латиницей — ТОЛЬКО если папка из заголовка ниже не входит в список известных>",
+  "ИМЯ: <суть места одно-два английских слова через подчёркивание; только латиница, цифры и подчёркивание, без пробелов>. Если ниже указан обязательный префикс — имя начинается с него: <префикс><суть>.",
+  "ПАПКА: <английский перевод названия папки из заголовка ниже, латиницей через подчёркивание — ТОЛЬКО если название папки не входит в список известных: Дом, Горы и лес, Парк, Город>",
   "<описание места по правилам выше>",
   "",
   "Занятые имена (не повторяй): {usedNames}"
@@ -41,6 +41,8 @@ const PROMPT_PLACE = [
 // ---------- Состояние ----------
 let files = [];        // {folder (рус), name, rawUrl, key, status, placeName, groupPath, desc, error}
 let running = false;
+// перевод русских нестандартных подпапок запоминается один раз на папку
+let savedFolderProposals = {};
 
 // ---------- DOM ----------
 const el = id => document.getElementById(id);
@@ -110,7 +112,23 @@ function rawUrl(folder, name) {
 function mapFolder(folder) {
   const key = (folder || "").trim().toLowerCase();
   if (FOLDER_MAP[key]) return FOLDER_MAP[key];
+  // латинская подпапка = группа сразу: имя папки — путь без вопросов
+  if (/^[a-z0-9_]+$/.test(key)) return { path: "places/" + key, ru: key };
   return null;
+}
+
+// общий корень имени и группы >= 4 букв: префикс не размножать (mountain_meadow при группе mountains — оставить)
+function hasCommonRoot(name, groupEng) {
+  const n = 4;
+  return name.slice(0, n) === groupEng.slice(0, n);
+}
+function ensurePrefix(name, groupEng) {
+  if (!name) return name;
+  if (name.startsWith(groupEng + "_") || hasCommonRoot(name, groupEng)) return name;
+  return groupEng + "_" + name;
+}
+function groupEnglishName(groupPath) {
+  return groupPath === "places" ? "house" : groupPath.split("/").pop();
 }
 
 // ---------- Сжатие фото ----------
@@ -190,9 +208,12 @@ async function runAll() {
     }
     showStatus(done + "/" + total + " · описываю: " + f.folder + "/" + f.name);
     try {
+      const known = mapFolder(f.folder);
+      const knownGroupEng = known ? groupEnglishName(known.path) : null;
       const usedNames = results.map(r => r.placeName);
       let prompt = PROMPT_PLACE.replace("{usedNames}", usedNames.length ? usedNames.join(", ") : "— пока нет —");
       prompt += "\n\nПапка места: " + f.folder;
+      if (knownGroupEng) prompt += "\nОбязательный префикс имени: " + knownGroupEng + "_";
       const dataUrl = await compressedDataUrl(rawUrl(f.folder, f.name));
       const data = await zvenoFetch("text", {
         model: CONFIG.MODEL,
@@ -206,30 +227,35 @@ async function runAll() {
       if (!parsed || !parsed.placeName || !parsed.desc) throw new Error("модель вернула ответ без ИМЯ или описания");
       let groupPath = mapFolder(f.folder);
       let groupRu = f.folder;
-      if (!groupPath && parsed.folderProposal) {
-        groupPath = { path: "places/" + parsed.folderProposal, ru: parsed.folderProposal };
-        groupRu = parsed.folderProposal;
+      if (!groupPath) {
+        // нестандартная русская папка: первый перевод запоминается на всю папку
+        const proposal = savedFolderProposals[f.folder] || parsed.folderProposal;
+        if (!proposal) throw new Error("неизвестная подпапка «" + f.folder + "» и модель не предложила имя группы");
+        savedFolderProposals[f.folder] = proposal;
+        groupPath = { path: "places/" + proposal, ru: proposal };
+        groupRu = proposal;
       }
-      if (!groupPath) throw new Error("неизвестная подпапка «" + f.folder + "» и модель не предложила имя группы");
+      const groupEng = groupEnglishName(groupPath.path);
+      const placeName = ensurePrefix(parsed.placeName, groupEng);
+      const dup = results.find(r => r.placeName === placeName);
+      if (dup) throw new Error("дубль имени " + placeName + " (уже занят файлом " + dup.name + ")");
       const record = {
         key: f.folder + "/" + f.name,
         folder: f.folder,
         name: f.name,
-        placeName: parsed.placeName,
+        placeName: placeName,
         groupPath: groupPath.path,
         groupRu: groupRu,
         desc: parsed.desc
       };
-      const dup = results.find(r => r.placeName === parsed.placeName);
-      if (dup) throw new Error("дубль имени " + parsed.placeName + " (уже занят файлом " + dup.name + ")");
       results.push(record);
       saveResults(results);
       f.status = "done";
-      f.placeName = parsed.placeName;
+      f.placeName = placeName;
       f.groupPath = groupPath.path;
       f.groupRu = groupRu;
       f.desc = parsed.desc;
-      logLine("✓ " + parsed.placeName + " — " + groupRu + " (" + f.folder + "/" + f.name + ")", "ok");
+      logLine("✓ " + placeName + " — " + groupRu + " (" + f.folder + "/" + f.name + ")", "ok");
     } catch (e) {
       f.status = "error";
       f.error = String(e.message || e);
@@ -282,6 +308,8 @@ async function checkInbox() {
   showStatus("Читаю places/inbox…");
   try {
     const list = await listInbox();
+    // переводы папок вшиты в сохранённые результаты — при новой проверке начинаем заново
+    savedFolderProposals = {};
     // сопоставление с уже сохранённым прогрессом
     files = list.map(f => {
       const key = f.folder + "/" + f.name;
@@ -327,6 +355,7 @@ el("btnReset").addEventListener("click", () => {
   results = [];
   saveResults(results);
   files = [];
+  savedFolderProposals = {};
   logBox.innerHTML = "";
   logBox.style.display = "none";
   bar.style.display = "none";
