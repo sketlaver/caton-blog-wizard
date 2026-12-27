@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.9.1";
+const WIZARD_VERSION = "1.9.3";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -173,7 +173,7 @@ function ensureMemory() {
   return MEMORY;
 }
 
-function appendChoiceToMemory(offered, chosenIdx) {
+function appendChoiceToMemory(offered, chosenIdx, selectionMode) {
   const m = ensureMemory();
   m.choices.push({
     session_id: "sess-" + Date.now().toString(36),
@@ -181,6 +181,7 @@ function appendChoiceToMemory(offered, chosenIdx) {
     rubric: currentData.rubric,
     location: currentData.place === "any" ? "" : currentData.place,
     season: seasonOf(new Date().getMonth() + 1),
+    selection_mode: selectionMode || "choice",
     offered: offered.map((it, i) => ({
       title: it.title || "",
       idea: it.text,
@@ -192,7 +193,7 @@ function appendChoiceToMemory(offered, chosenIdx) {
   saveMemoryDraft();
 }
 
-function appendPublishedPostToMemory() {
+function appendPublishedPostToMemory(surprise) {
   const m = ensureMemory();
   const idx = ideas.findIndex(x => x.text === currentIdea);
   const now = new Date().toISOString();
@@ -206,7 +207,8 @@ function appendPublishedPostToMemory() {
     panels: currentData.panels === "1" ? 1 : 4,
     title: currentIdeaTitle || "",
     idea: currentIdea,
-    source: { seed_mechanic: lastSeedMechanic || "", seed_subject: lastSeedSubject || "", was_author_choice: idx >= 0 },
+    source: { seed_mechanic: lastSeedMechanic || "", seed_subject: lastSeedSubject || "", was_author_choice: surprise ? false : idx >= 0 },
+    selection_mode: surprise ? "surprise_accept" : "choice",
     mechanics: (ideaTags.find(t => t.index === idx + 1) || {}).mechanics || null,
     editor_tags: { tagger_model: CONFIG.MODEL, tagged_at: now, confidence: "normal" }
   };
@@ -385,6 +387,7 @@ function buildEditorPrompt(ideasArr, r) {
     "- в двух идеях не должна повторяться одна механика или один главный предмет;\n" +
     "- сосед (главное другое животное) и роль кота в сцене не должны совпадать у двух идей;\n" +
     "- идея не должна быть банальной;\n" +
+    "- если идею можно свернуть до «кот просто оказался в неудобной сезонной среде, и среда сама сделала панч» — без внятного намерения кота, без выбранного им действия и без устройства ситуации — это слабая сезонная заготовка: пометь её на замену;\n" +
     "- если 3 и больше идей кончаются поражением кота и среди оставшихся нет явной спокойной удачи или тихого выигрыша — помети одну такую на замену.\n" +
     "Замена допустима максимум для 2 идей. Новая идея — одно предложение до 20 слов с заголовком из 2–4 слов, в той же рубрике и по тем же правилам. Если замены не нужны — верни пустой список замен.\n\n" +
     "ФОРМАТ ОТВЕТА — СТРОГО JSON без markdown и пояснений:\n" +
@@ -685,7 +688,23 @@ async function surpriseMe() {
     img.src = comicResult.querySelector("img").src;
     img.style.cssText = "width:100%;border-radius:12px;display:block;box-sizing:border-box;";
     out.appendChild(img);
-    st.textContent = "Готово! Вот случайный пост.";
+    const pubB = document.createElement("button");
+    pubB.textContent = "Пост опубликован — записать в память";
+    pubB.style.cssText = "width:100%;padding:12px;margin-top:12px;background:#4caf50;color:#ffffff;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:15px;";
+    pubB.addEventListener("click", () => {
+      const chosenIdx = ideas.findIndex(x => x.text === currentIdea);
+      if (chosenIdx >= 0) appendChoiceToMemory(ideas, chosenIdx, "surprise_accept");
+      appendPublishedPostToMemory(true);
+      if (memoryStatusEl) memoryStatusEl.textContent = "Записано в память (сюрприз). Теперь скачай memory.json и залей его в GitHub рядом с posts.js.";
+      pubB.style.display = "none";
+    });
+    const againB = document.createElement("button");
+    againB.textContent = "Сменить идею";
+    againB.style.cssText = "width:100%;padding:12px;margin-top:8px;background:#e53935;color:#ffffff;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:15px;";
+    againB.addEventListener("click", () => surpriseMe());
+    out.appendChild(pubB);
+    out.appendChild(againB);
+    st.textContent = "Готово! Понравилась картинка — нажми «Пост опубликован», нет — «Сменить идею».";
   } catch (e) {
     st.textContent = "Не получилось: " + e.message + " — нажми ещё раз";
   } finally {
@@ -747,6 +766,8 @@ ${formatLine}
 
 СЕЗОН:
 ${season}. Учитывай сезон как состояние среды и ограничения комфорта, а не как список готовых объектов. Сезонные проявления допустимы только там, где физически уместны для места. Сезон действует и на само место: открытое пространство перекрашивается сезоном, противоречие «место × сезон» решается в пользу сезона; интерьеры закрытых помещений сезон не меняет.
+- Слабая сезонная заготовка не проходит: если идея держится только на том, что среда сама по себе неудобна, а у кота нет внятного замысла, это не идея.
+- Сезон НЕ подменяет механику идеи: снег, холод, лёд, мокрота или мягкая поверхность — не готовая идея сама по себе. Если идею можно пересказать как «кот оказался в зимней среде, и этого достаточно» — это не идея: нужен план кота, его намерение и устройство ситуации, из которых рождается комизм.
 ${holidayBlockRu()}
 ${currentData.timeOfDay !== "any" ? `ВРЕМЯ СУТОК: ${TIME_RU[currentData.timeOfDay]}. Все пять идей происходят строго в это время суток.` : "ВРЕМЯ СУТОК: выбери одно на весь пост и держи его во всех сценах идей."} Если время — вечер, это в первую очередь закат: низкое солнце, тёплый свет; тёмный вечер — только если сюжет требует темноты. Дуга дня легальна: кот может выбраться днём и остаться до заката.
 ${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: ${(placeFind(currentData.place) || {}).ru || currentData.place}. Все пять идей происходят строго в этом месте.${placeDescription(currentData.place) ? `
@@ -778,6 +799,7 @@ ${memorySummary}
 - Проверка на дубль по роли: у каждой идеи свой ответ на вопрос «кем кот является в сцене»; роли совпадают — это одна идея.
 - Минимум 2 идеи строятся не на срыве телесного контроля, а на ином сбое: порядок, ритм, ожидание, отклик, устройство ситуации или логика другого участника.
 - ИСХОДЫ РАЗЛИЧНЫ: среди пяти идей есть и удачные, и провальные исходы; не пять провалов подряд — если три идеи кончаются поражением кота, оставшиеся две обязаны кончиться иначе.
+- Хотя бы в двух идеях среда не должна быть главным инициатором панча: панч рождается из решения кота, а не из одного только сезонного сопротивления.
 
 ЗАТРАВКИ:
 - Механика «${seedMechanic}» должна стать основой ОДНОЙ идеи.
@@ -935,8 +957,9 @@ toStoryboardBtn.addEventListener("click", () => {
   if (!currentIdea) return;
   if (ideas && ideas.length) {
     const chosenIdx = ideas.findIndex(x => x.text === currentIdea);
-    if (chosenIdx >= 0) appendChoiceToMemory(ideas, chosenIdx);
+    if (chosenIdx >= 0) appendChoiceToMemory(ideas, chosenIdx, "choice");
   }
+  if (publishedBtn) publishedBtn.style.display = "none";
   displayIdea.textContent = currentIdeaTitle ? currentIdeaTitle + " — " + currentIdea : currentIdea;
   step2.style.display = "none";
   step3.style.display = "block";
@@ -1064,7 +1087,7 @@ ${LAYOUT_LIBRARY.map(t => `- Шаблон ${t.ru}`).join("\n")}
 - Кульминационный кадр — в доминантную панель шаблона. Финальный кадр — всегда отдельная полноценная панель, не вставка в углу.
 - Границы панелей — живые, как на комикс-странице: НИКАКИХ строго прямых (90-градусных) линий. Наклоняй, скругляй, делай слегка неровными — по духу выбранного шаблона.
 - Панели НЕ перекрывают друг друга и не выходят за края страницы: между соседними всегда немного свободного места — белая щель; тонкая окантовка кадра допустима, толстая жирная — нет.
-- В поле "layout" пиши НА АНГЛИЙСКОМ: имя шаблона (DYNAMIC TILT / DIAGONAL CASCADE / SHARDS / ROUNDED SOFT / SPLASH PIVOT) и раскладку кадров, пример: "SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom".`}
+- В поле "layout" пиши НА АНГЛИЙСКОМ не только имя шаблона (DYNAMIC TILT / DIAGONAL CASCADE / SHARDS / ROUNDED SOFT / SPLASH PIVOT), но и ЖЁСТКУЮ геометрию страницы: где стоит каждая панель, какая из них DOMINANT, какие панели крупнее или уже. Формат: "SHARDS: panel 1 — top-left small; panel 2 — right tall; panel 3 — DOMINANT center large; panel 4 — bottom narrow". Не пиши абстрактно и не ограничивайся одним названием шаблона.`}
 
 ЭМОЦИИ КОТА:
 - ЭМОЦИЯ — ПРО ЛИЦО: эмоция описывает лицо (глаза, уши, брови, рот), действие — тело и предмет. Не дублируй одно в другом: если «подбородок вверх» уже в действии, в эмоции его не повторяй.
@@ -1085,7 +1108,7 @@ ${singlePanel
   : `Верни СТРОГО JSON без markdown:
 {
   "scene": {"season_details": "что видно за окнами и в декоре, по-английски, без дат"},
-  "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладка кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
+  "layout": "имя шаблона и ЖЁСТКАЯ геометрия страницы НА АНГЛИЙСКОМ, пример: \"SHARDS: panel 1 — top-left small; panel 2 — right tall; panel 3 — DOMINANT center large; panel 4 — bottom narrow\"",
   "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
   "frame2": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
   "frame3": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
@@ -1233,6 +1256,10 @@ function buildFramesText(T) {
     const mood = T[`f${i}_mood`] || f.mood;
     if (mood) parts.push(`expression: ${mood}`);
     if (f.time_of_day) parts.push(`time of day: ${f.time_of_day}`);
+    if (holidayActive()) {
+      parts.push("CATON still wears the EXACT SAME long red Santa hat with white trim and one large white pompom — clearly visible in this frame, not a beanie, not a short knit cap, not replaced by any other hat");
+      if (i === currentStoryboard.length - 1) parts.push("IMPORTANT: in the FINAL frame the same Santa hat is still on CATON's head and clearly visible");
+    }
     return "- " + parts.join(", ");
   }).join("\n");
 }
@@ -1294,13 +1321,13 @@ PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with firepl
 
 STYLE REFERENCE: ${styleRefText}
 
-SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red knitted winter hat with a white pompom by default in EVERY panel, in any location; the hat may be removed only when the scene clearly requires it (bathing, sleeping, story reason). The hat is a red Santa-style hat with a long folded tail ending in a large white pompom. Use the hat_ref image as the ONLY source of the hat (shape, color, trim, pompom) — take ONLY the hat from it, ignore whatever is wearing it; keep the SAME hat identical in all frames. MANDATORY: when the hat is worn, the cat's ears must NOT be visible or drawn anywhere — the hat covers them completely; show mood through eyes, mouth and body posture. The whiskers on the muzzle are always visible — the hat never covers them." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the time of day is evening: depict a golden SUNSET more often than darkness (low sun, warm orange-gold light); darkness only when the story truly requires night. Dramatic cinematic effects named in the frames (darkened background, spotlight beam on the cat, cracked ground after a jump, wind tearing something away, snow falling from a branch) are MANDATORY and clearly visible — they are part of the event, not decoration; otherwise camera, pose and light stay free with you. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red Santa-style hat with a long folded tail ending in a large white pompom by default in EVERY panel, in any location. HAT LOCK: the hat is MANDATORY and clearly visible in EVERY panel, from the first to the final one — never remove it, never replace it with a beanie, a short knit cap, a small-pompom hat or any other headwear, never change its shape or color between panels, never forget it in any panel; the only exceptions are a clear story reason (bathing, sleeping). Treat the Santa hat as part of CATON's character identity for this page, on the same priority level as glasses and hoodie. Use the hat_ref image as the ONLY source of the hat (shape, color, trim, pompom) — take ONLY the hat from it, ignore whatever is wearing it; keep the SAME hat identical in all frames. MANDATORY: when the hat is worn, the cat's ears must NOT be visible or drawn anywhere — the hat covers them completely; show mood through eyes, mouth and body posture. The whiskers on the muzzle are always visible — the hat never covers them." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the time of day is evening: depict a golden SUNSET more often than darkness (low sun, warm orange-gold light); darkness only when the story truly requires night. Dramatic cinematic effects named in the frames (darkened background, spotlight beam on the cat, cracked ground after a jump, wind tearing something away, snow falling from a branch) are MANDATORY and clearly visible — they are part of the event, not decoration; otherwise camera, pose and light stay free with you. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
 
 STORY:
 - Idea: ${T.idea || currentIdea}
 - What happens in the ${singlePanel ? "panel" : "panels"}:
 ${buildFramesText(T)}
-${!singlePanel && currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
+${!singlePanel && currentLayout ? `- Page layout: ${getLayoutEn()}\n- LAYOUT IS MANDATORY AND OVERRIDES DEFAULT COMIC PAGE HABITS.\n- NEVER use a simple vertical stack.\n- NEVER use four equal panels.\n- NEVER use a regular rectangular grid or neat column.\n- The four panels must follow the asymmetric geometry described above.\n- At least one panel must be clearly larger than the others.\n- Panel borders must visibly match the chosen template: slanted, stepped or softly rounded.\n- The silhouette of the full page must read as an asymmetric comic composition at first glance, not as a tidy strip layout.\n` : ""}
 - The scene contains ONLY animals: no humans anywhere.
 - Anything carried in the mouth (icicle, sausage, toy) must be CLAMPED BETWEEN THE TEETH: the teeth visibly grip the object. The object NEVER floats or hangs beside the mouth without contact.
 PRINCIPLES:
