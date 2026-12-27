@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.9.4";
+const WIZARD_VERSION = "1.9.6";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -698,13 +698,8 @@ async function surpriseMe() {
       if (memoryStatusEl) memoryStatusEl.textContent = "Записано в память (сюрприз). Теперь скачай memory.json и залей его в GitHub рядом с posts.js.";
       pubB.style.display = "none";
     });
-    const againB = document.createElement("button");
-    againB.textContent = "Сменить идею";
-    againB.style.cssText = "width:100%;padding:12px;margin-top:8px;background:#e53935;color:#ffffff;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:15px;";
-    againB.addEventListener("click", () => surpriseMe());
     out.appendChild(pubB);
-    out.appendChild(againB);
-    st.textContent = "Готово! Понравилась картинка — нажми «Пост опубликован», нет — «Сменить идею».";
+    st.textContent = "Готово! Понравилась картинка — нажми «Пост опубликован».";
   } catch (e) {
     st.textContent = "Не получилось: " + e.message + " — нажми ещё раз";
   } finally {
@@ -1055,7 +1050,13 @@ ${climax}
 
 РАКУРСЫ И ПОЗЫ — СВОБОДА ХУДОЖНИКА, ЭФФЕКТЫ — РЕШЕНИЕ РАСКАДРОВЩИКА. Художник творит свободно: не зажимай его деталями и запретами — ты говоришь, ЧТО происходит, он решает, КАК это выглядит.
 - Ты описываешь ЧТО происходит в кадре (поле "action"), ГДЕ (поле "place") и эмоцию кота (поле "mood"). Ракурс и поза — решение художника.
-- КИНОЭФФЕКТ ДРАМЫ РЕШАЕТ РАСКАДРОВЩИК: исходя из сюжета ты решаешь, какой кадр заслуживает эффект, и описываешь его в action как происходящее: фон меркнет в темноту, на кота падает луч прожектора, земля трескается под прыжком, ветер срывает предмет с головы, снег осыпается с ветки. Эффект — часть события, а не украшение; один эффект — на кульминационное событие, не в каждом кадре. Это работает в любой рубрике, включая «Дневниковые зарисовки».
+- КИНО-АКЦЕНТ — это НЕ погодный эффект и НЕ полоска движения. Это режиссёрский способ сделать ОДИН кадр незабываемым: мир на секунду становится больше события. История остаётся бытовой, усиление живёт только в ПОДАЧЕ кадра. Ты задаёшь поле "cinematic_accent" для КАЖДОГО кадра. Не более ОДНОГО сильного акцента на страницу (чаще кадр 3 или финальный); остальные кадры — "none". Значения:
+  * "impact" — УДАР ДЕЙСТВИЯ: обычное движение подано как чрезмерно мощное (прыжок, приземление, рывок, резкий разворот): трещина земли под отталкиванием, ударное кольцо, вспоротый снег. Комиксовая гипербола импульса, а не суперсила.
+  * "world_falloff" — СУЖЕНИЕ МИРА: кот увидел цель, соседа или угрозу — фон тонет в темноту, локальный свет на коте и объекте внимания, глаза крупнее, мир схлопнулся до кота и цели.
+  * "epic_wide" — ДАЛЬНИЙ ЭПИЧЕСКИЙ ПЛАН: кот — маленькая фигура в огромном пространстве (путь, горизонт, глубина); масштаб важнее мимики лица. Выбирай, когда место само несёт величие: высота, пустота, закат.
+  * "silhouette_finish" — СИЛУЭТНЫЙ ФИНАЛ: закатный или контровой свет, кот силуэтом или в профиле как легенда — абсурдная бытовая победа снята как великое завершение.
+  * "spotlight_focus" — ПРОЖЕКТОР ЗНАЧИМОСТИ: реальность сама выделяет момент — фон меркнет, световое пятно на коте и объекте, сценический фокус.
+- НЕ пиши в action слова «спецэффект» и не добавляй пар, ветер, брызги ради «эффекта»: акцент — часть ПОДАЧИ кадра, а не погода. Само событие в action остаётся простым и физически изобразимым. Работает в любой рубрике, включая «Дневниковые зарисовки».
 - Действие описывай физически изобразимо и живо: не «кот напуган», а «кот вцепился зубами в ствол, его несёт к потолку». Стихию или след (пар, брызги, полосы скольжения) упоминай в action, когда это само событие кадра («столб пара из увлажнителя», «волна пены»), а не как указание по рисованию.
 
 ${currentData.place !== "any" ? `МЕСТО ДЕЙСТВИЯ: зафиксировано пользователем — ${(placeFind(currentData.place) || {}).ru || currentData.place}. ВСЕ кадры происходят строго в этом месте — за его пределы не выходить.
@@ -1103,16 +1104,16 @@ ${singlePanel
   ? `Верни СТРОГО JSON без markdown:
 {
   "scene": {"season_details": "что видно за окнами и в декоре, по-английски, без дат"},
-  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"}
+  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"}
 }`
   : `Верни СТРОГО JSON без markdown:
 {
   "scene": {"season_details": "что видно за окнами и в декоре, по-английски, без дат"},
   "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладка кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
-  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
-  "frame2": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
-  "frame3": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
-  "frame4": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"}
+  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
+  "frame2": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
+  "frame3": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
+  "frame4": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"}
 }`}
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
@@ -1143,7 +1144,8 @@ async function refreshStoryboard() {
         action: sb[`frame${i}`]?.action || "",
         place: sb[`frame${i}`]?.place || "",
         mood: sb[`frame${i}`]?.mood || "",
-        time_of_day: sb[`frame${i}`]?.time_of_day || (currentData.timeOfDay !== "any" ? currentData.timeOfDay : sb.scene?.time_of_day || "")
+        time_of_day: sb[`frame${i}`]?.time_of_day || (currentData.timeOfDay !== "any" ? currentData.timeOfDay : sb.scene?.time_of_day || ""),
+        cinematic_accent: sb[`frame${i}`]?.cinematic_accent || "none"
       };
     });
     currentScene.timeOfDay = currentStoryboard[0].time_of_day || "";
@@ -1247,6 +1249,14 @@ approveStoryboardBtn.addEventListener("click", () => {
   generateComicBtn.parentNode.insertBefore(comicError, comicStatus.nextSibling);
 })();
 
+const ACCENT_EN = {
+  impact: "comic-book impact: render this movement exaggeratedly powerful — cracked ground under the push-off, shock ring, torn-up snow; hyperbole of motion, NOT superpowers",
+  world_falloff: "the world falls away: the background sinks into darkness, local light on CATON and the object of attention, eyes slightly enlarged",
+  epic_wide: "EPIC WIDE SHOT: CATON is a small figure in a vast landscape; scale and depth matter more than facial detail",
+  silhouette_finish: "silhouette finish: backlit sunset scene, CATON as a dark silhouette — a small everyday victory framed like a legend",
+  spotlight_focus: "spotlight of significance: the background dims, a light focus lands on CATON and the object of attention"
+};
+
 function buildFramesText(T) {
   T = T || {}; // v3.32: английские версии кадров (переводит дипсик)
   return currentStoryboard.map((f, i) => {
@@ -1256,6 +1266,8 @@ function buildFramesText(T) {
     const mood = T[`f${i}_mood`] || f.mood;
     if (mood) parts.push(`expression: ${mood}`);
     if (f.time_of_day) parts.push(`time of day: ${f.time_of_day}`);
+    const acc = ACCENT_EN[f.cinematic_accent];
+    if (acc) parts.push(`CINEMATIC ACCENT for this panel: ${acc}`);
     if (holidayActive()) {
       parts.push("CATON still wears the EXACT SAME long red Santa hat with white trim and one large white pompom — clearly visible in this frame, not a beanie, not a short knit cap, not replaced by any other hat");
       if (i === currentStoryboard.length - 1) parts.push("IMPORTANT: in the FINAL frame the same Santa hat is still on CATON's head and clearly visible");
@@ -1286,6 +1298,8 @@ dignity = half-closed eyes, chin up, arms crossed — dignity restored: as the r
 
 function getCatReference() {
   return `Orange tabby cat CATON: round head, large amber eyes, small black nose, prominent white whiskers, thin-framed glasses, dark blue hoodie. He always walks upright on two legs like a human; he may crouch or sit cat-style only when the scene requires it. Character: an unflappable intellectual, a gentleman betrayed by physics. His default face is calm with a light touch of irony; the storyboard dictates the expression of each panel — the demeanor stays composed, the facial expression follows the emotional arc.
+
+NEIGHBORS (other animals): the world is Zootopia-style. Animal NEIGHBORS (dogs, cats, squirrels and other mammals) are anthropomorphic like CATON: they walk upright on two legs and wear simple everyday clothes (sweaters, scarves, caps) rendered in the same cel-shaded 3D style. BIRDS are just birds: they fly, have bird legs and wings, no clothes. FISH are just fish. In holiday scenes only CATON wears the Santa hat — other animals never wear a Santa hat.
 
 IDENTITY LOCK: proportions, head and muzzle shape, fur color and pattern, eye and ear shape, glasses and hoodie — strictly per the FIRST reference photo. Do NOT change, simplify or over-cartoon the character design beyond the reference. Cel shading applies to the cat too: clean outlines, simplified textures, soft 3–5 tone shading — with the character design unchanged.`;
 }
@@ -1329,6 +1343,7 @@ STORY:
 ${buildFramesText(T)}
 ${!singlePanel && currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
 - The scene contains ONLY animals: no humans anywhere.
+- CINEMATIC ACCENT is a directorial device: one panel per page may feel like a frame from a big animated film. Follow the per-panel "CINEMATIC ACCENT" cues in STORY; do not add smoke, wind or spray unless the scene itself calls for it — the accent enhances the scene, it never replaces the event.
 - Anything carried in the mouth (icicle, sausage, toy) must be CLAMPED BETWEEN THE TEETH: the teeth visibly grip the object. The object NEVER floats or hangs beside the mouth without contact.
 PRINCIPLES:
 - SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
