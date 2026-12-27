@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.9.3";
+const WIZARD_VERSION = "1.9.4";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -1087,7 +1087,7 @@ ${LAYOUT_LIBRARY.map(t => `- Шаблон ${t.ru}`).join("\n")}
 - Кульминационный кадр — в доминантную панель шаблона. Финальный кадр — всегда отдельная полноценная панель, не вставка в углу.
 - Границы панелей — живые, как на комикс-странице: НИКАКИХ строго прямых (90-градусных) линий. Наклоняй, скругляй, делай слегка неровными — по духу выбранного шаблона.
 - Панели НЕ перекрывают друг друга и не выходят за края страницы: между соседними всегда немного свободного места — белая щель; тонкая окантовка кадра допустима, толстая жирная — нет.
-- В поле "layout" пиши НА АНГЛИЙСКОМ не только имя шаблона (DYNAMIC TILT / DIAGONAL CASCADE / SHARDS / ROUNDED SOFT / SPLASH PIVOT), но и ЖЁСТКУЮ геометрию страницы: где стоит каждая панель, какая из них DOMINANT, какие панели крупнее или уже. Формат: "SHARDS: panel 1 — top-left small; panel 2 — right tall; panel 3 — DOMINANT center large; panel 4 — bottom narrow". Не пиши абстрактно и не ограничивайся одним названием шаблона.`}
+- В поле "layout" пиши НА АНГЛИЙСКОМ: имя шаблона (DYNAMIC TILT / DIAGONAL CASCADE / SHARDS / ROUNDED SOFT / SPLASH PIVOT) и раскладку кадров, пример: "SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom".`}
 
 ЭМОЦИИ КОТА:
 - ЭМОЦИЯ — ПРО ЛИЦО: эмоция описывает лицо (глаза, уши, брови, рот), действие — тело и предмет. Не дублируй одно в другом: если «подбородок вверх» уже в действии, в эмоции его не повторяй.
@@ -1108,7 +1108,7 @@ ${singlePanel
   : `Верни СТРОГО JSON без markdown:
 {
   "scene": {"season_details": "что видно за окнами и в декоре, по-английски, без дат"},
-  "layout": "имя шаблона и ЖЁСТКАЯ геометрия страницы НА АНГЛИЙСКОМ, пример: \"SHARDS: panel 1 — top-left small; panel 2 — right tall; panel 3 — DOMINANT center large; panel 4 — bottom narrow\"",
+  "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладка кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
   "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
   "frame2": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
   "frame3": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night"},
@@ -1327,7 +1327,7 @@ STORY:
 - Idea: ${T.idea || currentIdea}
 - What happens in the ${singlePanel ? "panel" : "panels"}:
 ${buildFramesText(T)}
-${!singlePanel && currentLayout ? `- Page layout: ${getLayoutEn()}\n- LAYOUT IS MANDATORY AND OVERRIDES DEFAULT COMIC PAGE HABITS.\n- NEVER use a simple vertical stack.\n- NEVER use four equal panels.\n- NEVER use a regular rectangular grid or neat column.\n- The four panels must follow the asymmetric geometry described above.\n- At least one panel must be clearly larger than the others.\n- Panel borders must visibly match the chosen template: slanted, stepped or softly rounded.\n- The silhouette of the full page must read as an asymmetric comic composition at first glance, not as a tidy strip layout.\n` : ""}
+${!singlePanel && currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
 - The scene contains ONLY animals: no humans anywhere.
 - Anything carried in the mouth (icicle, sausage, toy) must be CLAMPED BETWEEN THE TEETH: the teeth visibly grip the object. The object NEVER floats or hangs beside the mouth without contact.
 PRINCIPLES:
