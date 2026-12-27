@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.9.6";
+const WIZARD_VERSION = "1.9.7";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -637,7 +637,7 @@ function waitUntil(cond, ms, step) {
     const t0 = Date.now();
     const timer = setInterval(() => {
       if (cond()) { clearInterval(timer); resolve(true); }
-      else if (Date.now() - t0 > (ms || 180000)) { clearInterval(timer); reject(new Error("жду ответа слишком долго")); }
+      else if (Date.now() - t0 > (ms || 600000)) { clearInterval(timer); reject(new Error("жду ответа слишком долго")); }
     }, step || 200);
   });
 }
@@ -682,7 +682,7 @@ async function surpriseMe() {
     comicResult.innerHTML = "";
     comicError.textContent = "";
     generateComicBtn.click();
-    await waitUntil(() => comicResult.querySelector("img") !== null || comicError.textContent !== "", 300000);
+    await waitUntil(() => comicResult.querySelector("img") !== null || comicError.textContent !== "", 600000);
     if (comicError.textContent) throw new Error("картинка: " + comicError.textContent);
     const img = document.createElement("img");
     img.src = comicResult.querySelector("img").src;
