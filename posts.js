@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.9.7";
+const WIZARD_VERSION = "1.9.8";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -1250,11 +1250,11 @@ approveStoryboardBtn.addEventListener("click", () => {
 })();
 
 const ACCENT_EN = {
-  impact: "comic-book impact: render this movement exaggeratedly powerful — cracked ground under the push-off, shock ring, torn-up snow; hyperbole of motion, NOT superpowers",
-  world_falloff: "the world falls away: the background sinks into darkness, local light on CATON and the object of attention, eyes slightly enlarged",
-  epic_wide: "EPIC WIDE SHOT: CATON is a small figure in a vast landscape; scale and depth matter more than facial detail",
-  silhouette_finish: "silhouette finish: backlit sunset scene, CATON as a dark silhouette — a small everyday victory framed like a legend",
-  spotlight_focus: "spotlight of significance: the background dims, a light focus lands on CATON and the object of attention"
+  impact: "comic-book IMPACT: make this movement feel excessive and powerful — cracks radiate across the ground from the point of force, a brief shock ring, debris kicked up; hyperbole of motion, NOT superpowers",
+  world_falloff: "THE WORLD FALLS AWAY: the background sinks into deep darkness, ONLY CATON and the object of attention stay lit, eyes slightly enlarged",
+  epic_wide: "EPIC WIDE SHOT: the vast landscape dominates the frame, CATON is a small determined figure inside it, huge depth — scale matters more than facial detail",
+  silhouette_finish: "SILHOUETTE FINISH: strong backlight, CATON reads as a dark silhouette against the glowing sunset sky — a small everyday victory framed like a legend",
+  spotlight_focus: "SPOTLIGHT OF SIGNIFICANCE: the background dims into shadow, a visible pool of light falls on CATON and the object of attention"
 };
 
 function buildFramesText(T) {
