@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.9.8";
+const WIZARD_VERSION = "1.10.0";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -91,6 +91,10 @@ const RUBRICS = {
   "Дневниковые зарисовки": {
     formula: "Абсурдность обыденного: кот существует нелепо или мило, но с полной уверенностью, что так и надо. Формат любой: одна панель — один живой момент дня; четыре панели — четыре ОТДЕЛЬНЫХ момента одной обыденности, без единого сюжета и развязки: каждый кадр живёт сам.",
     negative: "Без сквозного сюжета и обязательной развязки. Сцена держится на точном моменте, а не на цепочке происшествий. Милота легальна."
+  },
+  "Работа": {
+    formula: "Частное дело против живой реальности. Кот работает частным детективом: в конторе, на выезде или в переходе между ними он берётся за маленькое бытовое дело, применяет кошачьи методы и старается выглядеть собранным профессионалом. Но среда, бытовая техника, собственная кошачья физика или слишком самоуверенное толкование улик ломают его рабочий контроль. Панч живёт в картинке: один сильный визуальный момент — искажение в оптике, игра света, силуэт, столкновение с техникой — читается с одного взгляда и смешон без подписи. Кот сохраняет достоинство: выдаёт промах за часть метода и держит серьёзное лицо там, где всё уже пошло не по плану.",
+    negative: "Дела — только маленькие и милые: пропажа вещи, странный шорох, следы, кто топчет клумбу, непонятная возня. Без тяжёлого криминала, жертв, насилия, полиции, людей и погони как экшена. Без настоящего оружия: угроза — только визуальная иллюзия (поза, силуэт, тень без предмета в лапе); комическое противостояние бытовой технике легально. Без экранов как самостоятельной сцены: смартфон в лапе — рабочий инструмент, экран не может стать центром кадра. Без читаемого текста на предметах. Идеи вокруг корма, миски и ухода за котом запрещены: кот — личность с кошачьей природой, не домашнее животное. Без нуара, федоры и плаща: очки и синее худи неизменны. Реквизит детектива появляется только там, где он нужен действию кадра. В «Работе» кот действует один."
   }
 };
 
@@ -104,7 +108,7 @@ const seasonGuide = {
 // ---------- Память механик v1.9.1 ----------
 // Память живёт в репо (memory.json), читается при старте и обновляется файлом:
 // визард копит записи в браузере и отдаёт их кнопкой «Скачать память».
-const MEMORY_SCHEMA = "1.9.1";
+const MEMORY_SCHEMA = "1.10.0";
 const MEMORY_DRAFT_KEY = "caton_memory_draft_v1_9_1";
 let MEMORY = null;
 let ideaTags = [];
@@ -121,12 +125,12 @@ function createEmptyMemory() {
     schema_version: MEMORY_SCHEMA,
     updated_at: new Date().toISOString(),
     axes: {
-      motive: ["сэкономить усилие", "навести порядок", "сохранить уют", "ускорить рутину", "проверить догадку", "приспособить среду под себя", "защитить результат", "улучшить удобство", "обозначить своё", "избежать помехи"],
-      error_type: ["переоценка устойчивости", "недооценка веса", "преждевременная уверенность", "неверный порядок действий", "ложная простота", "недооценка обратной связи", "ошибка масштаба", "ошибка темпа", "излишняя точность", "неверная оценка адресата"],
-      gag_type: ["каскад", "отсроченный отклик", "процесс не останавливается", "процесс не завершается", "выигрыш оборачивается лишней работой", "среда требует точности вместо силы", "скрытая зависимость раскрывается", "порядок распадается от одной мелочи", "другой участник меняет смысл действия", "частичный успех обесценивается побочным эффектом"],
-      dignity_mode: ["делает вид, что так и задумано", "спокойно адаптирует результат", "сохраняет ритуал несмотря на сбой", "переводит промах в частичную пользу", "безмолвно принимает и доводит до конца"],
-      space_role: ["испытание", "укрытие", "препятствие", "соучастник", "ловушка порядка", "нейтральный фон"],
-      plot_shape: ["наводит_порядок_получает_распад", "пытается_закрепить_получает_обратный_эффект", "готовит_сцену_среда_перехватывает_результат", "приносит_предмет_другой_участник_присваивает", "ждёт_ответ_получает_неожиданный_отклик", "идёт_коротким_путём_получает_лишнюю_работу", "считает_дело_завершённым_слишком_рано", "уточняет_контроль_теряет_простоту", "малое_действие_запускает_каскад", "частичный_успех_обесценивается_побочным_эффектом", "наводит_удобство_получает_новую_помеху", "устраивает_своё_получает_чужую_логику"]
+      motive: ["сэкономить усилие", "навести порядок", "сохранить уют", "ускорить рутину", "проверить догадку", "приспособить среду под себя", "защитить результат", "улучшить удобство", "обозначить своё", "избежать помехи", "раскрыть маленькое дело", "осмотреть место", "записать улику", "найти пропажу", "допросить свидетеля"],
+      error_type: ["переоценка устойчивости", "недооценка веса", "преждевременная уверенность", "неверный порядок действий", "ложная простота", "недооценка обратной связи", "ошибка масштаба", "ошибка темпа", "излишняя точность", "неверная оценка адресата", "спутал обычный след с важной зацепкой", "недооценил простую бытовую причину", "собственный инструмент сделал ситуацию неловкой"],
+      gag_type: ["каскад", "отсроченный отклик", "процесс не останавливается", "процесс не завершается", "выигрыш оборачивается лишней работой", "среда требует точности вместо силы", "скрытая зависимость раскрывается", "порядок распадается от одной мелочи", "другой участник меняет смысл действия", "частичный успех обесценивается побочным эффектом", "оптика и свет создают ложный образ", "техника уводит дело у кота из лап", "объект не знает, что он в деле"],
+      dignity_mode: ["делает вид, что так и задумано", "спокойно адаптирует результат", "сохраняет ритуал несмотря на сбой", "переводит промах в частичную пользу", "безмолвно принимает и доводит до конца", "закрывает дело с гордо сомнительным выводом"],
+      space_role: ["испытание", "укрытие", "препятствие", "соучастник", "ловушка порядка", "нейтральный фон", "контора", "место дела"],
+      plot_shape: ["наводит_порядок_получает_распад", "пытается_закрепить_получает_обратный_эффект", "готовит_сцену_среда_перехватывает_результат", "приносит_предмет_другой_участник_присваивает", "ждёт_ответ_получает_неожиданный_отклик", "идёт_коротким_путём_получает_лишнюю_работу", "считает_дело_завершённым_слишком_рано", "уточняет_контроль_теряет_простоту", "малое_действие_запускает_каскад", "частичный_успех_обесценивается_побочным_эффектом", "наводит_удобство_получает_новую_помеху", "устраивает_своё_получает_чужую_логику", "осмотр_выводит_на_собственный_след", "метод_спотыкается_о_бытовую_технику", "оптика_создаёт_ложный_образ_поясняется_после", "пустое_дело_закрыто_с_гордостью"]
     },
     weights: { published_recent: -3, published_mid: -1, chosen_preference: 2, offered_not_chosen: -1, offered_not_chosen_floor: -2 },
     windows: { recent_published: 12, mid_published: 30, preference_recent_choices: 20, offered_history: 20, title_recent: 20 },
@@ -384,6 +388,7 @@ function buildEditorPrompt(ideasArr, r) {
     "space_role — какую роль в сцене играет место;\n" +
     "plot_shape — форма хода сюжета.\n\n" +
     "ЗАДАЧА 2 — ПРОВЕРКА КАЧЕСТВА. Проверь пятёрку по правилам:\n" +
+    (r === "Работа" ? "- в каждой идее один сильный визуальный гэг, смешной без подписи; есть детективный якорь (улика, след, осмотр, версия); кот действует один, без соседей; без корма, миски и питомьего быта; реквизит не в каждом кадре;\n" : "") +
     "- в двух идеях не должна повторяться одна механика или один главный предмет;\n" +
     "- сосед (главное другое животное) и роль кота в сцене не должны совпадать у двух идей;\n" +
     "- идея не должна быть банальной;\n" +
@@ -654,8 +659,8 @@ async function surpriseMe() {
   st.textContent = "думаю...";
   try {
     // случайные выборы из тех же списков, где выбирает пользователь — НЕ выбор ИИ
-    const rubric = pickRandom(Object.keys(RUBRICS));
-    const panels = Math.random() < 0.1 ? "1" : "4";
+    const rubric = pickRandom(Object.keys(RUBRICS).filter(r => r !== "Соседи")); // v1.9.9: рубрика «Соседи» вернётся в сюрприз позже
+    const panels = "4"; // v1.9.9: однокадровая зарисовка из сюрприза убрана
     let placePool = activePlaces().map(p => p.name);
     if (!placePool.length) placePool = Array.from(placeSelect.options).map(o => o.value).filter(v => v !== "any");
     const place = pickRandom(placePool);
@@ -726,6 +731,17 @@ function buildLifeIdeaPrompt() {
     ? "Формат поста: зарисовка — одна панель."
     : "Формат поста: комикс из четырёх панелей.";
 
+  const workBlock = r === "Работа" ? `
+ПРАВИЛА РУБРИКИ «РАБОТА»:
+- Кот — частный детектив. Он работает по делу с полной серьёзностью; смешон он не потому, что дурачится, а потому что мир, бытовая техника или собственная кошачья физика ломают его рабочий контроль.
+- ЮМОР В КАДРЕ, А НЕ В ЗАГАДКЕ: каждая идея строится вокруг одного сильного визуального момента — искажение в оптике, игра света и тени, силуэт, ракурс, столкновение с бытовой техникой — который смешон сам по себе, с одного взгляда, без подписи и объяснения. Остальные кадры — серьёзная детективная подводка к нему. Если самый смешной кадр не представляется ясно или требует текста — идея не подходит.
+- ДЕТЕКТИВНЫЙ ЯКОРЬ обязателен: в идее есть улика, след, осмотр, наблюдение, версия или проверка. Идея «кот просто героически прыгает» без детективного смысла не проходит.
+- Супергеройский драматизм — опция подачи, а не обязательная механика: кот может ощущать себя героем (поза, прыжок, драматичное появление), но суперсил нет — он делает то, что может кот. Максимум одна идея из пяти может опираться на героическую подачу.
+- НЕ ПИТОМЕЦ: идеи вокруг корма, миски и ухода за котом запрещены. Кошачья природа легальна как личность: коробка — «пост наблюдения», выслеживание, замирание, нюх. Дела берутся за предметы и события взрослого мира: вещи, следы, звуки, погода, техника, строения.
+- Реквизит детектива (лупа, фонарик, бинокль, блокнот, рулетка, карта с флажками) — только там, где он оправдан действием кадра, не в каждом кадре. Инструмент должен создавать кадр, а не лежать рядом.
+- ЗАНЯТЫЙ ХОД НЕ ПОВТОРЯЙ: глаз-гигант через лупу; свет фонарика снизу в лицо; силуэт в молнии; робот-пылесос, всасывающий улики; полёт на верёвочной кошачьей. Эти пять уже заняты — ищи СВОЙ визуальный центр.
+- ЭТАЛОННЫЕ ЗАРИСОВКИ (тон и формат, не готовые сюжеты): «Улика крупным планом» (блокнот → след → морда в лупе → фото следа на смартфон); «Наблюдатель падает» (бинокль на высоте → прыжок головой вниз → цепляется за кошачью и уносится к делу); «Фонарик в заброшке» (фонарь гаснет → стук → свет снизу в лицо → страшная морда); «Силуэт в молнии» (карточки на доске → молния: силуэт в позе замаха без предмета → правда: тянет верёвочку); «Улики унесены» (осмотр с лупой → включается пылесос → кот удирает → пылесос всасывает улики). Они показывают, КАК выглядит сильный центр; не копируй их содержание.` : "";
+
   return `${CATON_PROFILE ? `ПРОФИЛЬ CATON — МИР И ГЕРОЙ (введи в голову прежде всего остального):
 ${CATON_PROFILE}
 
@@ -739,7 +755,7 @@ ${formatLine}
 ФОРМУЛА РУБРИКИ: ${rubric.formula}
 
 ЗАПРЕЩЕНО В РУБРИКЕ: ${rubric.negative}
-
+${workBlock}
 ОБЩИЕ ПРАВИЛА:
 - Идея видима: юмор считывается глазами по действию, положению и изменению ситуации. Если для понимания нужно пояснение — идея не подходит.
 - В центре всегда кот и один ясный комедийный сдвиг.
@@ -775,7 +791,7 @@ ${placeDescription(currentData.place)}
 ЖИВОТНЫЕ-СОСЕДИ:
 - В мире нет людей; сосед — всегда зверь, подаётся абстрактно, без имён и деталей породы.
 - Другие животные живут на своих местах и не входят в дом кота: в доме кота — только кот.
-- В «Соседях» сосед — законный участник; в «Миссиях» кот действует один.
+- В «Соседях» сосед — законный участник; в «Миссиях» и «Работе» кот действует один.
 
 СНАЧАЛА МОЛЧА:
 1) составь 5 разных причин комизма;
@@ -986,6 +1002,7 @@ function buildStoryboardPrompt() {
     "Приключения": "КУЛЬМИНАЦИЯ КАДРА 3 — МЕЛОЧЬ СРАБАТЫВАЕТ В ПОЛНУЮ СИЛУ: то, что казалось пустяком, достигает максимума — сопротивление среды становится главным событием кадра. Событие в полную силу, но без разрушения и травм: никто не пострадал. Кот сохраняет лицо исследователя даже посреди провала.",
     "Соседи": "КУЛЬМИНАЦИЯ КАДРА 3 — ЛОГИКА ЖИВОТНОГО СРАБАТЫВАЕТ В ПОЛНУЮ СИЛУ: план кота ломается самым наглядным образом — поведение соседа переворачивает сцену против ожиданий кота. Сцена цела, никто не пострадал; пик — наглядный и комичный результат.",
     "Миссии": "КУЛЬМИНАЦИЯ КАДРА 3 — ПРЕПЯТСТВИЕ СРАБАТЫВАЕТ В ПОЛНУЮ СИЛУ: провал цели или достижение с последствиями в самой наглядной форме — план рушится на глазах, цель не даётся или даётся с уроном. Мир не рушится, рушится план; причина — физика и ситуация, не глупость кота.",
+    "Работа": "КУЛЬМИНАЦИЯ КАДРА 3 — ВИЗУАЛЬНЫЙ ГЭГ В ПОЛНУЮ СИЛУ: центральный смешной момент идеи достигает максимальной наглядности — искажение в оптике, игра света и тени, силуэт или столкновение с бытовой техникой читаются с одного взгляда, без подписи и объяснения. Кот серьёзен внутри ситуации: смешна картинка, а не клоунада кота. Сцена цела, никто не пострадал.",
     "Дневниковые зарисовки": "Для зарисовки кульминация не нужна: один живой момент дня. Если всё же комикс из четырёх панелей — пик: абсурдность момента доведена до предела наглядно (поза стала ещё нелепее, занятие — ещё строже), без события и развязки."
   }[r];
   return `${singlePanel ? "Ты — раскадровщик одно-кадровой зарисовки CATON (один кадр, вертикаль 3:4, один пост — одна картинка)." : "Ты — раскадровщик комикса CATON (4 кадра, вертикаль 3:4, один пост — одна картинка)."}
@@ -1299,10 +1316,20 @@ dignity = half-closed eyes, chin up, arms crossed — dignity restored: as the r
 function getCatReference() {
   return `Orange tabby cat CATON: round head, large amber eyes, small black nose, prominent white whiskers, thin-framed glasses, dark blue hoodie. He always walks upright on two legs like a human; he may crouch or sit cat-style only when the scene requires it. Character: an unflappable intellectual, a gentleman betrayed by physics. His default face is calm with a light touch of irony; the storyboard dictates the expression of each panel — the demeanor stays composed, the facial expression follows the emotional arc.
 
-NEIGHBORS (other animals): the world is Zootopia-style. Animal NEIGHBORS (dogs, cats, squirrels and other mammals) are anthropomorphic like CATON: they walk upright on two legs and wear simple everyday clothes (sweaters, scarves, caps) rendered in the same cel-shaded 3D style. BIRDS are just birds: they fly, have bird legs and wings, no clothes. FISH are just fish. In holiday scenes only CATON wears the Santa hat — other animals never wear a Santa hat.
+NEIGHBORS (other animals): the world is Zootopia-style. Animal NEIGHBORS (dogs, cats, squirrels and other mammals) are ALWAYS anthropomorphic like CATON, in every frame and at any distance: they always walk upright on two legs and wear simple everyday clothes (sweaters, scarves, caps) rendered in the same cel-shaded 3D style. BIRDS are just birds: they fly, have bird legs and wings, no clothes. FISH are just fish. In holiday scenes only CATON wears the Santa hat — other animals never wear a Santa hat.
 
 IDENTITY LOCK: proportions, head and muzzle shape, fur color and pattern, eye and ear shape, glasses and hoodie — strictly per the FIRST reference photo. Do NOT change, simplify or over-cartoon the character design beyond the reference. Cel shading applies to the cat too: clean outlines, simplified textures, soft 3–5 tone shading — with the character design unchanged.`;
 }
+
+// v1.10.0: EN-блоки рубрики «Работа» для промта художника
+const WORK_ART_EN = `WORK RUBRIC ("Работа") — CATON is a private detective.
+DETECTIVE AGENCY / OFFICE MODE: CATON's office is a small personal private detective agency — compact and cozy: desk, chair, clamp lamp, mug, shelf or small archive, a modest case board with paper cards. NOT a police station, NOT a TV studio, NOT a noir movie office. Soft everyday lighting, not dramatic noir lighting. CATON keeps his normal canon look: thin round glasses, blue hoodie — no fedora, no trench coat, no costume change. The mood is light and playful, never hard-boiled crime drama.
+DETECTIVE PROP RULE: detective tools are allowed ONLY when the described action clearly needs them (magnifying glass, flashlight, notebook with pencil, binoculars, measuring tape, map with pins). Do not add detective props on your own if the frame action does not mention them. Props are practical work instruments, not decoration — and a prop should CREATE the frame: the magnifying glass distorts the cat's face, a flashlight from below turns his face into shadows, the vacuum cleaner takes the clues.
+SUPERHERO VIBE: CATON may have a dramatic superhero vibe in pose, attitude and cinematic framing, but he has no actual superpowers. Keep all action physically believable for an agile anthropomorphic cat; the grandeur is in his self-image, not in magic. Use sparingly — at most one dramatic moment per page, the rest stays grounded in small detective action.
+NO POLICE / NO HUMANS / NO CRIME: no humans, no police, no uniforms, no weapons as real objects, no crime-scene tape, no interrogation room. Dramatic threat may appear only as a visual illusion (pose, silhouette, lightning shadow) with no actual weapon. A comedic standoff with an ordinary household appliance (robot vacuum, fan, washing machine) is allowed if it stays playful and non-violent.
+APPLIANCE RULE: household appliances must remain ordinary real appliances — no faces, no eyes, no mouths, no emotions, no creature-like body language. Do not anthropomorphize appliances.
+PHONE RULE: a smartphone is allowed only as a small practical tool in CATON's paw (e.g. photographing a clue). The screen is a blurred patch: no readable interface, no text, no video-call scene, no screen-centered composition.
+CASE BOARD RULE: if a case board appears, keep it visually simple — paper cards with abstract illegible note marks, no readable text, no conspiracy wall.`;
 
 function buildImagePrompt(placeRefs, modelId, T) {
   placeRefs = placeRefs || [];
@@ -1329,7 +1356,7 @@ function buildImagePrompt(placeRefs, modelId, T) {
 BRAND SIGN (HIGHEST PRIORITY): the red neon sign "CATON" is the blog's brand mark — it MUST be visible in EVERY image, exactly ONCE. Place it naturally: on a wall in the background of one panel, on the page itself, or in a window reflection. If it comes down to choosing between a special effect and the sign — keep the sign.
 
 CHARACTER (match the FIRST attached reference photo EXACTLY):
-${getCatReference()}
+${getCatReference()}${currentData.rubric === "Работа" ? `\n\n${WORK_ART_EN}` : ""}
 
 PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with fireplace, kitchen, bedroom, bathroom, hallway, attic, basement), front yard with porch, small park. NO rural village, NO barns. ${placeRefText} A place reference shows WHAT EXISTS there (decor, furniture) — not the camera angle or the style; repaint the current season and time of day on top of it.
 
