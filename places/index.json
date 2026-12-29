@@ -1,28 +1,703 @@
 [
-  {"name": "yard", "ru": "двор", "group": "house", "label": "front yard and porch of the cat's house (American suburb)", "keys": ["двор", "двери", "двер", "крыльцо", "порог", "дымоход", "почтов", "крыш", "газон", "тротуар", "улица", "палисадник"]},
-  {"name": "living_room", "ru": "гостиная", "group": "house", "label": "living room with a fireplace", "keys": ["гостиная", "гостиной", "гостиную", "камин", "диван", "телевизор"]},
-  {"name": "kitchen", "ru": "кухня", "group": "house", "label": "kitchen", "keys": ["кухн", "холодильник", "столешниц"]},
-  {"name": "bedroom", "ru": "спальня", "group": "house", "label": "bedroom", "keys": ["спальн", "кровать", "кроват", "изголовье"]},
-  {"name": "bathroom", "ru": "ванная", "group": "house", "label": "bathroom", "keys": ["ванн", "раковин", "полотенце"]},
-  {"name": "hallway", "ru": "прихожая", "group": "house", "label": "front hallway (inside, by the front door)", "keys": ["прихожая", "прихожей", "прихожую", "коридор", "вешалк"]},
-  {"name": "attic", "ru": "чердак", "group": "house", "label": "attic", "keys": ["чердак", "чердаке", "чердаком", "мансард"]},
-  {"name": "basement", "ru": "подвал", "group": "house", "label": "basement", "keys": ["подвал", "подвале", "погреб", "верстак"]},
-  {"name": "park", "ru": "парк", "group": "park", "label": "small suburban park with a path and a bench", "keys": ["парк", "парке", "дорожка", "дорожке", "скамейка", "скамейке", "лавка", "фонарь в парке"]},
-  {"name": "forest_clearing", "ru": "поляна в лесу", "group": "mountains", "label": "open forest clearing with a large spreading tree and coniferous forest", "keys": ["полян", "лесу", "лес", "валун", "пней", "пень", "хвойн"]},
-  {"name": "forest_cliff_path", "ru": "тропа над обрывом", "group": "mountains", "label": "forest cliff path with a large tree, a dirt trail and a rocky cliff", "keys": ["обрыв", "обрыве", "обрыва", "утёс", "утес", "тропа", "тропе", "тропу", "тропинк", "скал", "кромк"]},
-  {"name": "mountain_meadow", "ru": "луг в горах", "group": "mountains", "label": "alpine meadow among mountains", "keys": ["луг", "на лугу", "лугу", "горы", "горах", "альпийск"]},
-  {"name": "mountains_cabin_interior", "ru": "внутри лесной хижины", "group": "mountains", "label": "interior of a forest log cabin", "keys": ["хижин", "внутри хижины", "в хижине", "интерьер хижины", "хижине"]},
-  {"name": "mountains_cliff_cabin", "ru": "хижина у обрыва", "group": "mountains", "label": "small cabin on a cliff edge", "keys": ["хижин", "хижина у обрыва", "у обрыва", "домик у обрыва"]},
-  {"name": "mountains_cliff_overlook", "ru": "смотровая площадка над обрывом", "group": "mountains", "label": "cliffside overlook with a view", "keys": ["смотров", "обрыв", "обрыве", "обрыва", "вид с обрыва", "панорам"]},
-  {"name": "mountains_cliff_waterfall", "ru": "водопад со скалы", "group": "mountains", "label": "waterfall falling from a rocky cliff", "keys": ["водопад", "водопада", "водопаде", "скал"]},
-  {"name": "mountains_forest_clearing", "ru": "луг с тропой в лесу", "group": "mountains", "label": "meadow with a dirt path among deciduous trees", "keys": ["луг", "на лугу", "лугу", "тропа на лугу", "лиственн"]},
-  {"name": "mountains_forest_overlook", "ru": "смотровая над лесом", "group": "mountains", "label": "overlook above a vast forest", "keys": ["смотров", "над лесом", "лес", "лесу", "вид над лесом"]},
-  {"name": "mountains_forest_path", "ru": "лесная тропа", "group": "mountains", "label": "forest path among tall trees", "keys": ["тропа", "тропе", "тропу", "лесн", "дорожк"]},
-  {"name": "mountains_forest_trail", "ru": "тропинка в глубине леса", "group": "mountains", "label": "narrow trail deep in the woods", "keys": ["тропа", "тропинк", "тропинке", "в лесу", "глубин"]},
-  {"name": "mountains_lake", "ru": "горное озеро", "group": "mountains", "label": "mountain lake with clear water", "keys": ["озер", "озеро", "на озере", "озеро горное", "водоем"]},
-  {"name": "mountains_log_cabin", "ru": "бревенчатая хижина снаружи", "group": "mountains", "label": "log cabin exterior in the forest", "keys": ["хижин", "сруб", "бревенчатая", "хижина снаружи", "у хижины"]},
-  {"name": "mountains_river_valley", "ru": "долина реки", "group": "mountains", "label": "river valley between mountains", "keys": ["долин", "долине", "рек", "река", "на реке"]},
-  {"name": "mountains_rope_bridge", "ru": "верёвочный мост", "group": "mountains", "label": "rope suspension bridge", "keys": ["мост", "мосту", "моста", "верёвочн", "подвесн"]},
-  {"name": "mountains_terrace_overlook", "ru": "каменная терраса-смотровая", "group": "mountains", "label": "stone terrace overlook in the mountains", "keys": ["террас", "смотров", "панорам", "каменн"]},
-  {"name": "mountains_waterfall", "ru": "водопад", "group": "mountains", "label": "waterfall in the mountains", "keys": ["водопад", "водопада", "водопаде"]}
+  {
+    "name": "yard",
+    "ru": "двор",
+    "group": "house",
+    "label": "front yard and porch of the cat's house (American suburb)",
+    "keys": [
+      "двор",
+      "двери",
+      "двер",
+      "крыльцо",
+      "порог",
+      "дымоход",
+      "почтов",
+      "крыш",
+      "газон",
+      "тротуар",
+      "улица",
+      "палисадник"
+    ]
+  },
+  {
+    "name": "living_room",
+    "ru": "гостиная",
+    "group": "house",
+    "label": "living room with a fireplace",
+    "keys": [
+      "гостиная",
+      "гостиной",
+      "гостиную",
+      "камин",
+      "диван",
+      "телевизор"
+    ]
+  },
+  {
+    "name": "kitchen",
+    "ru": "кухня",
+    "group": "house",
+    "label": "kitchen",
+    "keys": [
+      "кухн",
+      "холодильник",
+      "столешниц"
+    ]
+  },
+  {
+    "name": "bedroom",
+    "ru": "спальня",
+    "group": "house",
+    "label": "bedroom",
+    "keys": [
+      "спальн",
+      "кровать",
+      "кроват",
+      "изголовье"
+    ]
+  },
+  {
+    "name": "bathroom",
+    "ru": "ванная",
+    "group": "house",
+    "label": "bathroom",
+    "keys": [
+      "ванн",
+      "раковин",
+      "полотенце"
+    ]
+  },
+  {
+    "name": "hallway",
+    "ru": "прихожая",
+    "group": "house",
+    "label": "front hallway (inside, by the front door)",
+    "keys": [
+      "прихожая",
+      "прихожей",
+      "прихожую",
+      "коридор",
+      "вешалк"
+    ]
+  },
+  {
+    "name": "attic",
+    "ru": "чердак",
+    "group": "house",
+    "label": "attic",
+    "keys": [
+      "чердак",
+      "чердаке",
+      "чердаком",
+      "мансард"
+    ]
+  },
+  {
+    "name": "basement",
+    "ru": "подвал",
+    "group": "house",
+    "label": "basement",
+    "keys": [
+      "подвал",
+      "подвале",
+      "погреб",
+      "верстак"
+    ]
+  },
+  {
+    "name": "park",
+    "ru": "парк",
+    "group": "park",
+    "label": "small suburban park with a path and a bench",
+    "keys": [
+      "парк",
+      "парке",
+      "дорожка",
+      "дорожке",
+      "скамейка",
+      "скамейке",
+      "лавка",
+      "фонарь в парке"
+    ]
+  },
+  {
+    "name": "forest_clearing",
+    "ru": "поляна в лесу",
+    "group": "mountains",
+    "label": "open forest clearing with a large spreading tree and coniferous forest",
+    "keys": [
+      "полян",
+      "лесу",
+      "лес",
+      "валун",
+      "пней",
+      "пень",
+      "хвойн"
+    ]
+  },
+  {
+    "name": "forest_cliff_path",
+    "ru": "тропа над обрывом",
+    "group": "mountains",
+    "label": "forest cliff path with a large tree, a dirt trail and a rocky cliff",
+    "keys": [
+      "обрыв",
+      "обрыве",
+      "обрыва",
+      "утёс",
+      "утес",
+      "тропа",
+      "тропе",
+      "тропу",
+      "тропинк",
+      "скал",
+      "кромк"
+    ]
+  },
+  {
+    "name": "mountain_meadow",
+    "ru": "луг в горах",
+    "group": "mountains",
+    "label": "alpine meadow among mountains",
+    "keys": [
+      "луг",
+      "на лугу",
+      "лугу",
+      "горы",
+      "горах",
+      "альпийск"
+    ]
+  },
+  {
+    "name": "mountains_cabin_interior",
+    "ru": "внутри лесной хижины",
+    "group": "mountains",
+    "label": "interior of a forest log cabin",
+    "keys": [
+      "хижин",
+      "внутри хижины",
+      "в хижине",
+      "интерьер хижины",
+      "хижине"
+    ]
+  },
+  {
+    "name": "mountains_cliff_cabin",
+    "ru": "хижина у обрыва",
+    "group": "mountains",
+    "label": "small cabin on a cliff edge",
+    "keys": [
+      "хижин",
+      "хижина у обрыва",
+      "у обрыва",
+      "домик у обрыва"
+    ]
+  },
+  {
+    "name": "mountains_cliff_overlook",
+    "ru": "смотровая площадка над обрывом",
+    "group": "mountains",
+    "label": "cliffside overlook with a view",
+    "keys": [
+      "смотров",
+      "обрыв",
+      "обрыве",
+      "обрыва",
+      "вид с обрыва",
+      "панорам"
+    ]
+  },
+  {
+    "name": "mountains_cliff_waterfall",
+    "ru": "водопад со скалы",
+    "group": "mountains",
+    "label": "waterfall falling from a rocky cliff",
+    "keys": [
+      "водопад",
+      "водопада",
+      "водопаде",
+      "скал"
+    ]
+  },
+  {
+    "name": "mountains_forest_clearing",
+    "ru": "луг с тропой в лесу",
+    "group": "mountains",
+    "label": "meadow with a dirt path among deciduous trees",
+    "keys": [
+      "луг",
+      "на лугу",
+      "лугу",
+      "тропа на лугу",
+      "лиственн"
+    ]
+  },
+  {
+    "name": "mountains_forest_overlook",
+    "ru": "смотровая над лесом",
+    "group": "mountains",
+    "label": "overlook above a vast forest",
+    "keys": [
+      "смотров",
+      "над лесом",
+      "лес",
+      "лесу",
+      "вид над лесом"
+    ]
+  },
+  {
+    "name": "mountains_forest_path",
+    "ru": "лесная тропа",
+    "group": "mountains",
+    "label": "forest path among tall trees",
+    "keys": [
+      "тропа",
+      "тропе",
+      "тропу",
+      "лесн",
+      "дорожк"
+    ]
+  },
+  {
+    "name": "mountains_forest_trail",
+    "ru": "тропинка в глубине леса",
+    "group": "mountains",
+    "label": "narrow trail deep in the woods",
+    "keys": [
+      "тропа",
+      "тропинк",
+      "тропинке",
+      "в лесу",
+      "глубин"
+    ]
+  },
+  {
+    "name": "mountains_lake",
+    "ru": "горное озеро",
+    "group": "mountains",
+    "label": "mountain lake with clear water",
+    "keys": [
+      "озер",
+      "озеро",
+      "на озере",
+      "озеро горное",
+      "водоем"
+    ]
+  },
+  {
+    "name": "mountains_log_cabin",
+    "ru": "бревенчатая хижина снаружи",
+    "group": "mountains",
+    "label": "log cabin exterior in the forest",
+    "keys": [
+      "хижин",
+      "сруб",
+      "бревенчатая",
+      "хижина снаружи",
+      "у хижины"
+    ]
+  },
+  {
+    "name": "mountains_river_valley",
+    "ru": "долина реки",
+    "group": "mountains",
+    "label": "river valley between mountains",
+    "keys": [
+      "долин",
+      "долине",
+      "рек",
+      "река",
+      "на реке"
+    ]
+  },
+  {
+    "name": "mountains_rope_bridge",
+    "ru": "верёвочный мост",
+    "group": "mountains",
+    "label": "rope suspension bridge",
+    "keys": [
+      "мост",
+      "мосту",
+      "моста",
+      "верёвочн",
+      "подвесн"
+    ]
+  },
+  {
+    "name": "mountains_terrace_overlook",
+    "ru": "каменная терраса-смотровая",
+    "group": "mountains",
+    "label": "stone terrace overlook in the mountains",
+    "keys": [
+      "террас",
+      "смотров",
+      "панорам",
+      "каменн"
+    ]
+  },
+  {
+    "name": "mountains_waterfall",
+    "ru": "водопад",
+    "group": "mountains",
+    "label": "waterfall in the mountains",
+    "keys": [
+      "водопад",
+      "водопада",
+      "водопаде"
+    ]
+  },
+  {
+    "name": "park_abandoned_room",
+    "ru": "парк: заброшенная комната",
+    "group": "park",
+    "label": "abandoned ruined interior room in the park (peeling plaster, open brick, warm light through windows)",
+    "keys": [
+      "заброшенная комната",
+      "заброшенном помещении",
+      "разрушенное помещение",
+      "облупившаяся штукатурка"
+    ]
+  },
+  {
+    "name": "park_bench_lamp",
+    "ru": "парк: скамейка у фонаря",
+    "group": "park",
+    "label": "park bench under a classic street lamp",
+    "keys": [
+      "скамейка у фонар",
+      "лавка у фонар",
+      "скамейка под фонар"
+    ]
+  },
+  {
+    "name": "park_bush_path",
+    "ru": "парк: куст у дорожки",
+    "group": "park",
+    "label": "park path curving past a large round bush",
+    "keys": [
+      "куст у дорожк",
+      "кустарник",
+      "поворот дорожк",
+      "заросли у дорожк"
+    ]
+  },
+  {
+    "name": "park_canal_boardwalk",
+    "ru": "парк: канал с настилом",
+    "group": "park",
+    "label": "park canal with a wooden boardwalk and calm water",
+    "keys": [
+      "канал",
+      "настил",
+      "набережная",
+      "набережной",
+      "набережную"
+    ]
+  },
+  {
+    "name": "park_entrance",
+    "ru": "парк: вход в парк",
+    "group": "park",
+    "label": "park entrance with a stone path leading inside",
+    "keys": [
+      "вход в парк",
+      "входе в парк",
+      "входа в парк"
+    ]
+  },
+  {
+    "name": "park_flower_arch",
+    "ru": "парк: цветочная арка",
+    "group": "park",
+    "label": "flower arch over a bright park path",
+    "keys": [
+      "цветочная арка",
+      "цветочной арке",
+      "цветочную арку",
+      "арка с цветами",
+      "арка из цветов"
+    ]
+  },
+  {
+    "name": "park_fountain_plaza",
+    "ru": "парк: фонтанная площадь",
+    "group": "park",
+    "label": "park plaza with a classic fountain and paved symmetry",
+    "keys": [
+      "фонтан",
+      "фонтане",
+      "фонтана",
+      "фонтанную площадь"
+    ]
+  },
+  {
+    "name": "park_gazebo",
+    "ru": "парк: беседка",
+    "group": "park",
+    "label": "wooden gazebo on a park lawn",
+    "keys": [
+      "беседка",
+      "беседке",
+      "беседку",
+      "беседки"
+    ]
+  },
+  {
+    "name": "park_giant_tree_bench",
+    "ru": "парк: скамейка у гигантского дерева",
+    "group": "park",
+    "label": "bench under a giant spreading park tree",
+    "keys": [
+      "гигантское дерево",
+      "гигантском дереве",
+      "огромное дерево",
+      "огромном дереве",
+      "старое большое дерево"
+    ]
+  },
+  {
+    "name": "park_iron_gate",
+    "ru": "парк: железные ворота",
+    "group": "park",
+    "label": "ornate iron gate along a gravel park path",
+    "keys": [
+      "железные ворота",
+      "железных воротах",
+      "кованые ворота",
+      "кованую ограду"
+    ]
+  },
+  {
+    "name": "park_ivy_arch",
+    "ru": "парк: арка плюща",
+    "group": "park",
+    "label": "stone arch covered in ivy over a paved path",
+    "keys": [
+      "арка плюща",
+      "арке плюща",
+      "плющ",
+      "плющом",
+      "зелёная арка"
+    ]
+  },
+  {
+    "name": "park_lamp_path",
+    "ru": "парк: дорожка с фонарями",
+    "group": "park",
+    "label": "park path lined with a row of lamps",
+    "keys": [
+      "дорожка с фонарями",
+      "дорожке с фонарями",
+      "аллея с фонарями",
+      "фонари вдоль"
+    ]
+  },
+  {
+    "name": "park_lamppost_lawn",
+    "ru": "парк: фонарь на газоне",
+    "group": "park",
+    "label": "lamppost standing on a park lawn",
+    "keys": [
+      "фонарь на газоне",
+      "газон с фонарём",
+      "одинокий фонарь",
+      "одиноким фонарём"
+    ]
+  },
+  {
+    "name": "park_lilac_arch",
+    "ru": "парк: сиреневая арка",
+    "group": "park",
+    "label": "arch covered in blooming lilac branches",
+    "keys": [
+      "сиреневая арка",
+      "сиреневой арке",
+      "арка сирени"
+    ]
+  },
+  {
+    "name": "park_lilac_glade",
+    "ru": "парк: сиреневая лужайка",
+    "group": "park",
+    "label": "lawn clearing framed by lilac bushes",
+    "keys": [
+      "сиреневая поляна",
+      "сиреневой поляне",
+      "сиреневая лужайка",
+      "лужайка с сиренью"
+    ]
+  },
+  {
+    "name": "park_misty_avenue",
+    "ru": "парк: туманная аллея",
+    "group": "park",
+    "label": "misty empty park avenue in soft grey-blue haze",
+    "keys": [
+      "туманная аллея",
+      "туманной аллее",
+      "пустая аллея",
+      "серая дымка",
+      "дымка"
+    ]
+  },
+  {
+    "name": "park_monument_avenue",
+    "ru": "парк: аллея с памятником",
+    "group": "park",
+    "label": "park avenue leading to a monument",
+    "keys": [
+      "аллея с памятником",
+      "памятник",
+      "памятника",
+      "памятнике",
+      "монумент"
+    ]
+  },
+  {
+    "name": "park_picnic_tables",
+    "ru": "парк: пикник-столы",
+    "group": "park",
+    "label": "wooden picnic tables on a park lawn",
+    "keys": [
+      "пикник",
+      "столы для пикника",
+      "пикниковые столы"
+    ]
+  },
+  {
+    "name": "park_play_area",
+    "ru": "парк: детская площадка",
+    "group": "park",
+    "label": "park play area on grass and packed earth",
+    "keys": [
+      "детская площадка",
+      "детской площадке",
+      "детскую площадку"
+    ]
+  },
+  {
+    "name": "park_playground",
+    "ru": "парк: песчаная игровая поляна",
+    "group": "park",
+    "label": "playground with sandy patches and a path",
+    "keys": [
+      "песочница",
+      "песочнице",
+      "песчаная площадка",
+      "игровая поляна"
+    ]
+  },
+  {
+    "name": "park_pond_bridge",
+    "ru": "парк: пруд с мостиком",
+    "group": "park",
+    "label": "pond with a small stone bridge at the edge",
+    "keys": [
+      "пруд",
+      "пруде",
+      "пруда",
+      "мостик у пруда",
+      "мостик через пруд"
+    ]
+  },
+  {
+    "name": "park_rose_garden",
+    "ru": "парк: розарий",
+    "group": "park",
+    "label": "rose garden with beds of roses",
+    "keys": [
+      "розарий",
+      "розарии",
+      "розы",
+      "розовых кустов",
+      "клумбы с розами"
+    ]
+  },
+  {
+    "name": "park_rose_gazebo",
+    "ru": "парк: беседка в розарии",
+    "group": "park",
+    "label": "gazebo surrounded by rose beds",
+    "keys": [
+      "беседка в розарии",
+      "розовая беседка",
+      "беседка среди роз",
+      "беседке среди роз"
+    ]
+  },
+  {
+    "name": "park_ruined_house",
+    "ru": "парк: разрушенный домик",
+    "group": "park",
+    "label": "ruined old house standing in the park",
+    "keys": [
+      "разрушенный домик",
+      "разрушенном домике",
+      "руины",
+      "руинах",
+      "заброшенный дом"
+    ]
+  },
+  {
+    "name": "park_skate_bowl",
+    "ru": "парк: скейт-боул",
+    "group": "park",
+    "label": "smooth concrete skate bowl in the park",
+    "keys": [
+      "скейт",
+      "скейт-боул",
+      "боул",
+      "рампа",
+      "рампе"
+    ]
+  },
+  {
+    "name": "park_stone_alley",
+    "ru": "парк: каменная аллея",
+    "group": "park",
+    "label": "symmetric stone alley with rows of trees",
+    "keys": [
+      "каменная аллея",
+      "аллея с деревьями",
+      "старая аллея",
+      "каменная аллее"
+    ]
+  },
+  {
+    "name": "park_swing",
+    "ru": "парк: качели",
+    "group": "park",
+    "label": "swing hanging on a soft meadow lawn",
+    "keys": [
+      "качели",
+      "качелях",
+      "качели в парке",
+      "качели на лугу"
+    ]
+  },
+  {
+    "name": "park_wooden_bridge",
+    "ru": "парк: деревянный мост",
+    "group": "park",
+    "label": "wooden bridge over calm water",
+    "keys": [
+      "деревянный мост",
+      "мост через ручей",
+      "мостик над водой",
+      "мост через воду"
+    ]
+  },
+  {
+    "name": "park_wooden_kiosk",
+    "ru": "парк: деревянный киоск",
+    "group": "park",
+    "label": "wooden kiosk stall in the park",
+    "keys": [
+      "киоск",
+      "киоске",
+      "ларёк",
+      "ларек",
+      "ларьке"
+    ]
+  }
 ]
