@@ -12,7 +12,7 @@
 // референсы: кот (ref 1), места (ref 2+), style_ref — последний.
 // ============================================================
 
-const WIZARD_VERSION = "1.11.2";
+const WIZARD_VERSION = "1.12.0";
 // CONFIG уже объявлен в config.js (WORKER_URL, MODEL) — только дополняем его
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
@@ -60,6 +60,7 @@ let currentLayout = "";
 let lastComicImage = null;
 let comicStatus, comicError, historyBtn, historyStatus, historyError, historyResult, historyRefreshBtn, historyCopyBtn, historyVision, historyVisionLabel, variantCountInput;
 let currentScene = { timeOfDay: "", seasonDetails: "" };
+let holidayEnabled = true;
 let ideaReqSeq = 0, storyboardReqSeq = 0;
 
 // ---------- Запросы через прокси ----------
@@ -582,11 +583,11 @@ function rebuildPlaceSelect() {
 
 // ---------- Библиотека вёрстки (с v3.23): 5 шаблонов без прямых углов, под стили комиксов ----------
 const LAYOUT_LIBRARY = [
-  { key: "DYNAMIC TILT", ru: "«ДИНАМИКА» (DYNAMIC TILT): вся страница слегка наклонена (~5–8°) вдоль одной общей наклонной оси; панели — трапеции; доминантная панель — самая крупная (~40–60% страницы).", en: "Template DYNAMIC TILT: the whole page is slightly tilted (~5-8 degrees) along one shared slanted axis; panels are trapezoids with separator lines following that axis; the DOMINANT panel is the largest (~40-60% of the page). Panels NEVER overlap each other; ALWAYS leave a visible gap of free space between panels; thin outlines around panels are fine. Objects may break out of their own panel and reach into a neighboring one (the artist decides which object and where)." },
-  { key: "DIAGONAL CASCADE", ru: "«ЛЕСЕНКА» (DIAGONAL CASCADE): 3–4 параллельных наклонных разделителя; панели идут ступенями сверху вниз; доминант — одна из ступеней, самая крупная.", en: "Template DIAGONAL CASCADE: 3-4 parallel slanted separator lines; panels form descending steps from top to bottom; the DOMINANT panel is the largest step. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." },
-  { key: "SHARDS", ru: "«ОСКОЛКИ» (SHARDS): разделители под разными непараллельными углами, как осколки стекла; доминантная панель заметно крупнее остальных.", en: "Template SHARDS: separator lines run at DIFFERENT, non-parallel angles like broken glass shards; the DOMINANT panel is noticeably larger than the others. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." },
-  { key: "ROUNDED SOFT", ru: "«МЯГКИЙ АЛЬБОМ» (ROUNDED SOFT): панели со скруглёнными мягкими краями и слегка неровными границами, без острых углов; доминант крупнее остальных; самый спокойный и уютный шаблон.", en: "Template ROUNDED SOFT: panels with soft rounded corners and slightly imperfect, gently curved borders; no sharp corners anywhere; the DOMINANT panel is larger than the rest; calm and cozy page." },
-  { key: "SPLASH PIVOT", ru: "«СПЛЭШ» (SPLASH PIVOT): одна большая наклонная доминантная панель пронизывает центр страницы по диагонали, вокруг неё три небольших кадра.", en: "Template SPLASH PIVOT: one large tilted DOMINANT panel cuts diagonally through the center of the page, surrounded by three smaller panels. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." }
+  { key: "DYNAMIC TILT", ru: "«ДИНАМИКА» (DYNAMIC TILT): вся страница слегка наклонена (~5–8°) вдоль одной общей наклонной оси; панели — трапеции; доминантная панель — самая крупная (~40–60% страницы).", en: "Template DYNAMIC TILT: the whole page is slightly tilted (~5-8 degrees) along one shared slanted axis; panels are trapezoids with separator lines following that axis; the DOMINANT panel is the largest (~40-60% of the page). Panels NEVER overlap each other; ALWAYS leave a visible gap of free space between panels; thin outlines around panels are fine. Angled comic panel borders inside one continuous comic page layout, with connected gutters and no floating postcard-like images. Objects may break out of their own panel and reach into a neighboring one (the artist decides which object and where)." },
+  { key: "DIAGONAL CASCADE", ru: "«ЛЕСЕНКА» (DIAGONAL CASCADE): 3–4 параллельных наклонных разделителя; панели идут ступенями сверху вниз; доминант — одна из ступеней, самая крупная.", en: "Template DIAGONAL CASCADE: 3-4 parallel slanted separator lines; panels form descending steps from top to bottom; the DOMINANT panel is the largest step. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Angled comic panel borders inside one continuous comic page layout, with connected gutters and no floating postcard-like images. Objects may break out across panel borders (artist decides)." },
+  { key: "SHARDS", ru: "«ОСКОЛКИ» (SHARDS): разделители под разными непараллельными углами, как осколки стекла; доминантная панель заметно крупнее остальных.", en: "Template SHARDS: separator lines run at DIFFERENT, non-parallel angles like broken glass shards; the DOMINANT panel is noticeably larger than the others. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Angled comic panel borders inside one continuous comic page layout, with connected gutters and no floating postcard-like images. Objects may break out across panel borders (artist decides)." },
+  { key: "ROUNDED SOFT", ru: "«МЯГКИЙ АЛЬБОМ» (ROUNDED SOFT): панели со скруглёнными мягкими краями и слегка неровными границами, без острых углов; доминант крупнее остальных; самый спокойный и уютный шаблон.", en: "Template ROUNDED SOFT: panels with soft rounded corners and slightly imperfect, gently curved borders; no sharp corners anywhere; the DOMINANT panel is larger than the rest; calm and cozy page. ALWAYS leave a visible gap of free space between panels; thin outlines around panels are fine. Angled comic panel borders inside one continuous comic page layout, with connected gutters and no floating postcard-like images." },
+  { key: "SPLASH PIVOT", ru: "«СПЛЭШ» (SPLASH PIVOT): одна большая наклонная доминантная панель пронизывает центр страницы по диагонали, вокруг неё три небольших кадра.", en: "Template SPLASH PIVOT: one large tilted DOMINANT panel cuts diagonally through the center of the page, surrounded by three smaller panels. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Angled comic panel borders inside one continuous comic page layout, with connected gutters and no floating postcard-like images. Objects may break out across panel borders (artist decides)." }
 ];
 function getLayoutEn() {
   const t = LAYOUT_LIBRARY.find(x => (currentLayout || "").toUpperCase().includes(x.key));
@@ -1067,7 +1068,7 @@ ${r === "Подписчики" ? `ЧИСЛО ПОДПИСЧИКОВ: ${currentDa
 - Сезон вне действия — фон без акцентов: за окном зимой снег, летом зелень, без выделения. Не подчёркивай дату, месяц или «скоро праздник» нигде.
 - Сезон в действии (сезонная среда как помеха) — событие кадра: акцент на нём обязателен, он и есть яркость кадра 3 «Против стихии».
 - Сезон один для всей страницы. Время суток — по правилу ВРЕМЯ СУТОК выше, своё поле "time_of_day" у каждого кадра.
-- ${holidayBlockRu()}
+- ${holidayEnabled && holidayActive() ? holidayBlockRu() : ""}
 - МЕСТО ПОД СЕЗОН: сезон действует и на само место — открытое пространство зимой заснежено целиком (кроме участков, где снег не лежит: обрывы, протоптанные тропы); интерьеры закрытых помещений сезон не меняет; вид через окна — по сезону. Противоречие «место × сезон» решается в пользу сезона.
 
 ДРАМАТУРГИЯ (самая важная часть, обязательна):
@@ -1101,8 +1102,27 @@ ${r === "Подписчики" ? `ЧИСЛО ПОДПИСЧИКОВ: ${currentDa
 
 ${climax}
 
-РАКУРСЫ И ПОЗЫ — СВОБОДА ХУДОЖНИКА, ЭФФЕКТЫ — РЕШЕНИЕ РАСКАДРОВЩИКА. Художник творит свободно: не зажимай его деталями и запретами — ты говоришь, ЧТО происходит, он решает, КАК это выглядит.
-- Ты описываешь ЧТО происходит в кадре (поле "action"), ГДЕ (поле "place") и эмоцию кота (поле "mood"). Ракурс и поза — решение художника.
+КАМЕРА (ПЛАН / РАКУРС / ФОКУС) — РЕШЕНИЕ РАСКАДРОВЩИКА, НЕ ХУДОЖНИКА. Ты задаёшь поле "shot_size" (размер плана), "camera_angle" (ракурс камеры) и "focus_subject" (на чём фокус, «русский ~ english») для КАЖДОГО кадра. Художник исполняет план и ракурс — он не выбирает их.
+- shot_size — ровно одно значение на кадр, без списков и без «или»:
+  * "extreme close-up detail" — сверхкрупный план детали (глаза, лапа, предмет в зубах); фон почти не виден.
+  * "close-up" — крупно лицо или предмет (голова, уши, глаза, усы, шапка).
+  * "medium close shot" — голова и грудь, руки/лапы в кадре, фон читается чуть-чуть.
+  * "medium shot" — кот по пояс, видно действие рук/лап и предмет.
+  * "wide shot" — кот целиком, видно место и движение в нём.
+  * "long shot" — кот маленькая фигура в пространстве (путь, двор, обрыв, даль).
+- camera_angle — ровно одно значение на кадр:
+  * "eye-level view" — на уровне глаз, ровно.
+  * "high angle view" — камера сверху, кот ниже (маленький, уязвимый).
+  * "low angle view" — камера снизу, кот выше (важный, грозный, смешной снизу вверх).
+  * "over-the-shoulder view" — из-за плеча кота или соседа; второй участник виден крупно на переднем плане.
+  * "peek-from-behind-object view" — подглядывание из-за предмета (дверь, коробка, сугроб, ствол): часть предмета на переднем плане, кот выглядывает.
+  * "profile view" — профиль, кот боком.
+  * "front view" — анфас, кот лицом к зрителю.
+  * "three-quarter view" — три четверти, между профилем и анфасом.
+- focus_subject — на чём фокус камеры: «кот ~ cat», «сосед ~ neighbor», «помеха ~ obstacle», «предмет ~ object», «место ~ place», «рука/лапа ~ paw», «глаза ~ eyes». Одно значение на кадр.
+- Правила монтажа: план меняется между соседними кадрами (крупный → общий → крупный), не повторяй один plan два кадра подряд без причины; ракурс меняет смысл кадра (низкий — сила/важность, высокий — уязвимость, из-за плеча — участие зрителя); фокус держит главное действие кадра, не фон. Не пиши в action «камера…» — камера живёт только в полях shot_size / camera_angle / focus_subject.
+- КИНО-АКЦЕНТ (cinematic_accent) — это НЕ план и НЕ ракурс, а подача одного кадра: мир на секунду больше события. Значения прежние: none / impact / world_falloff / epic_wide / silhouette_finish / spotlight_focus. Не более ОДНОГО сильного акцента на страницу (чаще кадр 3 или финальный).
+- Позы, свет и спецэффекты художник придумывает сам (см. PRINCIPLES в buildImagePrompt): промт сообщает принципы, а не списки-рецепты.
 - КИНО-АКЦЕНТ — это НЕ погодный эффект и НЕ полоска движения. Это режиссёрский способ сделать ОДИН кадр незабываемым: мир на секунду становится больше события. История остаётся бытовой, усиление живёт только в ПОДАЧЕ кадра. Ты задаёшь поле "cinematic_accent" для КАЖДОГО кадра. Не более ОДНОГО сильного акцента на страницу (чаще кадр 3 или финальный); остальные кадры — "none". Значения:
   * "impact" — УДАР ДЕЙСТВИЯ: обычное движение подано как чрезмерно мощное (прыжок, приземление, рывок, резкий разворот): трещина земли под отталкиванием, ударное кольцо, вспоротый снег. Комиксовая гипербола импульса, а не суперсила.
   * "world_falloff" — СУЖЕНИЕ МИРА: кот увидел цель, соседа или угрозу — фон тонет в темноту, локальный свет на коте и объекте внимания, глаза крупнее, мир схлопнулся до кота и цели.
@@ -1141,6 +1161,12 @@ ${LAYOUT_LIBRARY.map(t => `- Шаблон ${t.ru}`).join("\n")}
 - Кульминационный кадр — в доминантную панель шаблона. Финальный кадр — всегда отдельная полноценная панель, не вставка в углу.
 - Границы панелей — живые, как на комикс-странице: НИКАКИХ строго прямых (90-градусных) линий. Наклоняй, скругляй, делай слегка неровными — по духу выбранного шаблона.
 - Панели НЕ перекрывают друг друга и не выходят за края страницы: между соседними всегда немного свободного места — белая щель; тонкая окантовка кадра допустима, толстая жирная — нет.
+- C1. Одна непрерывная страница комикса: панели держатся общей сеткой и общими разделителями (gutters), НЕ плавают отдельными открытками на белом фоне.
+- C2. Наклонные границы панелей — внутри этой одной страницы: линии разделителей наклоняются, скругляются, идут слегка неровно — но остаются границами между соседними панелями, а не краями отдельных картинок.
+- C3. Никакого «слайд-шоу из фотографий под углом»: ни одна панель не выглядит как отдельная фотография, повёрнутая на белом листе; у каждой панели виден общий стык с соседней (общий разделитель или общая линия сетки).
+- C4. Если объект выходит за границу своей панели (break-out), он вторгается в соседнюю панель или в разделитель — НЕ в пустую белую страницу вокруг отдельной картинки.
+- E. Angled comic panel borders inside one continuous comic page layout, with connected gutters and no floating postcard-like images.
+- Доминанта — часть раскладки, а не отдельный постер: доминантная панель встроена в ту же сетку (крупнее остальных, но с общими разделителями), не стоит как самостоятельная картинка на белом фоне.
 - В поле "layout" пиши НА АНГЛИЙСКОМ: имя шаблона (DYNAMIC TILT / DIAGONAL CASCADE / SHARDS / ROUNDED SOFT / SPLASH PIVOT) и раскладку кадров, пример: "SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom".`}
 
 ЭМОЦИИ КОТА:
@@ -1157,16 +1183,16 @@ ${singlePanel
   ? `Верни СТРОГО JSON без markdown:
 {
   "scene": {"season_details": "что видно за окнами и в декоре, по-английски, без дат"},
-  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"}
+  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "shot_size": "extreme close-up detail|close-up|medium close shot|medium shot|wide shot|long shot", "camera_angle": "eye-level view|high angle view|low angle view|over-the-shoulder view|peek-from-behind-object view|profile view|front view|three-quarter view", "focus_subject": "кот ~ cat", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"}
 }`
   : `Верни СТРОГО JSON без markdown:
 {
   "scene": {"season_details": "что видно за окнами и в декоре, по-английски, без дат"},
   "layout": "имя шаблона НА АНГЛИЙСКОМ и раскладка кадров, пример: \"SHARDS: panel 1 — top-left; panel 2 — right; panel 3 — DOMINANT center; panel 4 — bottom\"",
-  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
-  "frame2": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
-  "frame3": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
-  "frame4": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"}
+  "frame1": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "shot_size": "extreme close-up detail|close-up|medium close shot|medium shot|wide shot|long shot", "camera_angle": "eye-level view|high angle view|low angle view|over-the-shoulder view|peek-from-behind-object view|profile view|front view|three-quarter view", "focus_subject": "кот ~ cat", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
+  "frame2": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "shot_size": "extreme close-up detail|close-up|medium close shot|medium shot|wide shot|long shot", "camera_angle": "eye-level view|high angle view|low angle view|over-the-shoulder view|peek-from-behind-object view|profile view|front view|three-quarter view", "focus_subject": "кот ~ cat", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
+  "frame3": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "shot_size": "extreme close-up detail|close-up|medium close shot|medium shot|wide shot|long shot", "camera_angle": "eye-level view|high angle view|low angle view|over-the-shoulder view|peek-from-behind-object view|profile view|front view|three-quarter view", "focus_subject": "кот ~ cat", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"},
+  "frame4": {"action": "...", "place": "...", "mood": "...", "time_of_day": "morning|day|evening|night", "shot_size": "extreme close-up detail|close-up|medium close shot|medium shot|wide shot|long shot", "camera_angle": "eye-level view|high angle view|low angle view|over-the-shoulder view|peek-from-behind-object view|profile view|front view|three-quarter view", "focus_subject": "кот ~ cat", "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"}
 }`}
 Пример действия: "кот держит коробку, готовится открыть" — не полные предложения, а короткие действия.`;
 }
@@ -1198,6 +1224,9 @@ async function refreshStoryboard() {
         place: sb[`frame${i}`]?.place || "",
         mood: sb[`frame${i}`]?.mood || "",
         time_of_day: sb[`frame${i}`]?.time_of_day || (currentData.timeOfDay !== "any" ? currentData.timeOfDay : sb.scene?.time_of_day || ""),
+        shot_size: sb[`frame${i}`]?.shot_size || "",
+        camera_angle: sb[`frame${i}`]?.camera_angle || "",
+        focus_subject: sb[`frame${i}`]?.focus_subject || "",
         cinematic_accent: sb[`frame${i}`]?.cinematic_accent || "none"
       };
     });
@@ -1314,6 +1343,12 @@ function buildFramesText(T) {
   T = T || {}; // v3.32: английские версии кадров (переводит дипсик)
   return currentStoryboard.map((f, i) => {
     const parts = [`frame ${i + 1}: ${T[`f${i}_action`] || f.action}`];
+    const shot = T[`f${i}_shot_size`] || f.shot_size;
+    if (shot) parts.push(`shot: ${shot}`);
+    const angle = T[`f${i}_camera_angle`] || f.camera_angle;
+    if (angle) parts.push(`${angle} view`);
+    const focus = T[`f${i}_focus_subject`] || f.focus_subject;
+    if (focus) parts.push(`focus on ${focus}`);
     const place = T[`f${i}_place`] || f.place;
     if (place) parts.push(`place: ${place}`);
     const mood = T[`f${i}_mood`] || f.mood;
@@ -1321,9 +1356,11 @@ function buildFramesText(T) {
     if (f.time_of_day) parts.push(`time of day: ${f.time_of_day}`);
     const acc = ACCENT_EN[f.cinematic_accent];
     if (acc) parts.push(`CINEMATIC ACCENT for this panel: ${acc}`);
-    if (holidayActive()) {
+    if (holidayEnabled && holidayActive()) {
       parts.push("CATON still wears the EXACT SAME long red Santa hat with white trim and one large white pompom — clearly visible in this frame, not a beanie, not a short knit cap, not replaced by any other hat");
       if (i === currentStoryboard.length - 1) parts.push("IMPORTANT: in the FINAL frame the same Santa hat is still on CATON's head and clearly visible");
+    } else {
+      parts.push("NO winter hat in this frame — CATON's head is bare, no Santa hat, no beanie, no headwear of any kind");
     }
     return "- " + parts.join(", ");
   }).join("\n");
@@ -1410,6 +1447,11 @@ function buildImagePrompt(placeRefs, modelId, T) {
     ? `Single-panel illustration on a PURE WHITE page. Vertical 3:4. One complete scene fills the whole page: no panel borders, no gutters, no grid, no page layout. ${styleLine}`
     : `Comic book page, FOUR panels on a PURE WHITE page with visible gutters between panels. Vertical 3:4. ${styleLine}`}
 
+COMIC PAGE STRUCTURE: this is ONE continuous comic page — panels belong to the same page grid, they share gutters and divider lines, and they are never separate floating pictures on a white sheet. A panel border is a boundary between neighboring panels, not the edge of a standalone image. No panel may read as an isolated postcard rotated on a white background: every panel keeps a visible shared seam with its neighbor (a common gutter or a common grid line). If an object breaks out of its own panel, it reaches into the neighboring panel or the gutter — never into empty white page around a separate picture.
+ANTI-COLLAGE: do NOT assemble the page as a collage of tilted photos. No floating postcard-like images, no separate rotated cards laid out on a white page. Panels stay connected: shared gutters, shared divider lines, one page.
+PANEL BREAK-OUT: objects may break out of their own panel and reach into a neighboring panel (the artist decides which object and where). A break-out crosses a shared panel border or gutter — it never floats over empty white page around an isolated card.
+PANEL VARIETY: vary panel sizes and shapes across the page (the DOMINANT panel is noticeably larger), keep the borders alive — tilted, rounded, slightly uneven — but always as borders between neighboring panels of the same page, never as edges of separate standalone images.
+
 BRAND SIGN (HIGHEST PRIORITY): the red neon sign "CATON" is the blog's brand mark — it MUST be visible in EVERY image, exactly ONCE. Place it naturally: on a wall in the background of one panel, on the page itself, or in a window reflection. If it comes down to choosing between a special effect and the sign — keep the sign.
 
 CHARACTER (match the FIRST attached reference photo EXACTLY):
@@ -1419,7 +1461,7 @@ PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with firepl
 
 STYLE REFERENCE: ${styleRefText}
 
-SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red Santa-style hat with a long folded tail ending in a large white pompom by default in EVERY panel, in any location. HAT LOCK: the hat is MANDATORY and clearly visible in EVERY panel, from the first to the final one — never remove it, never replace it with a beanie, a short knit cap, a small-pompom hat or any other headwear, never change its shape or color between panels, never forget it in any panel; the only exceptions are a clear story reason (bathing, sleeping). Treat the Santa hat as part of CATON's character identity for this page, on the same priority level as glasses and hoodie. Use the hat_ref image as the ONLY source of the hat (shape, color, trim, pompom) — take ONLY the hat from it, ignore whatever is wearing it; keep the SAME hat identical in all frames. MANDATORY: when the hat is worn, the cat's ears must NOT be visible or drawn anywhere — the hat covers them completely; show mood through eyes, mouth and body posture. The whiskers on the muzzle are always visible — the hat never covers them." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the time of day is evening: depict a golden SUNSET more often than darkness (low sun, warm orange-gold light); darkness only when the story truly requires night. Dramatic cinematic effects named in the frames (darkened background, spotlight beam on the cat, cracked ground after a jump, wind tearing something away, snow falling from a branch) are MANDATORY and clearly visible — they are part of the event, not decoration; otherwise camera, pose and light stay free with you. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayEnabled && holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red Santa-style hat with a long folded tail ending in a large white pompom by default in EVERY panel, in any location. HAT LOCK: the hat is MANDATORY and clearly visible in EVERY panel, from the first to the final one — never remove it, never replace it with a beanie, a short knit cap, a small-pompom hat or any other headwear, never change its shape or color between panels, never forget it in any panel; the only exceptions are a clear story reason (bathing, sleeping). Treat the Santa hat as part of CATON's character identity for this page, on the same priority level as glasses and hoodie. Use the hat_ref image as the ONLY source of the hat (shape, color, trim, pompom) — take ONLY the hat from it, ignore whatever is wearing it; keep the SAME hat identical in all frames. MANDATORY: when the hat is worn, the cat's ears must NOT be visible or drawn anywhere — the hat covers them completely; show mood through eyes, mouth and body posture. The whiskers on the muzzle are always visible — the hat never covers them." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter. NO hat_ref image is sent — the artist draws CATON without any headwear."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the time of day is evening: depict a golden SUNSET more often than darkness (low sun, warm orange-gold light); darkness only when the story truly requires night. Dramatic cinematic effects named in the frames (darkened background, spotlight beam on the cat, cracked ground after a jump, wind tearing something away, snow falling from a branch) are MANDATORY and clearly visible — they are part of the event, not decoration; otherwise camera, pose and light stay free with you. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
 
 STORY:
 - Idea: ${T.idea || currentIdea}
@@ -1430,7 +1472,7 @@ ${!singlePanel && currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
 - CINEMATIC ACCENT is a directorial device: one panel per page may feel like a frame from a big animated film. Follow the per-panel "CINEMATIC ACCENT" cues in STORY; do not add smoke, wind or spray unless the scene itself calls for it — the accent enhances the scene, it never replaces the event.
 - Anything carried in the mouth (icicle, sausage, toy) must be CLAMPED BETWEEN THE TEETH: the teeth visibly grip the object. The object NEVER floats or hangs beside the mouth without contact.
 PRINCIPLES:
-- SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
+- SIMPLE AND READABLE: one clear action per panel, given also as the panel's shot, camera angle and focus (fields shot_size / camera_angle / focus_subject of each frame): draw exactly that framing — the plan (размер плана), the camera angle (ракурс) and what the focus is on are the storyboard artist's decision, not yours. Poses, dynamics, comic effects (speed lines, arcs, snow spray, flying debris) and light stay free with you — a lively drawing beats a rule-following one.
 - COMIC EFFECTS: when the storyboard shows a visual trace of the obstacle (cracks in the snow crust, skid marks on the floor, snow spray, flying debris, a glow around a suddenly appeared product) — draw it FIRST: the trace carries the obstacle. Add small, neat Russian sound captions (for example: «ХРУСТЬ», «БАЦ», «ПШИК»); NEVER use sound captions starting with «ВЖУ» (ВЖУХ, ВЖУН, и т.п.) — they are forbidden; use other clear Russian sounds near the physical impact — small lettering, never half of the picture; the trace is primary, the caption is secondary. Cat's symbolic reactions («?!», «Оо», «#$%@») — only in the peak panel, exactly as the storyboard says. In the final panel — no effects, no captions: silence is the punchline.
 - ELEMENTAL FORCES: draw the elemental force itself (wind, blizzard, falling snow): dense snow flying diagonally in ONE clear direction, low snow haze, snowbanks leaning with the wind. Comic-style motion lines may support the flow, but the flying snow itself is primary. Wind with no visible trace reads as no wind at all.
 - CONSISTENT DETAILS: recurring objects stay identical across ALL panels — the same window (same shape, same sections), the same furniture, the same stairs and ladder design, the same beams. Do not change the shape of a window, the design of a ladder, or the height of a beam between panels. If the cat sits on a beam or a platform, it stays at the same height in every panel.
@@ -1504,7 +1546,7 @@ generateComicBtn.addEventListener("click", async () => {
     input_references: [
       { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
       ...placeRefs.filter(p => PLACE_IMAGE_EXT[p.name] !== null).map(p => ({ image_url: placeFilePath(p, PLACE_IMAGE_EXT[p.name] || ".jpeg") })),
-      ...(holidayActive() ? [{ image_url: HAT_REF_URL }] : []),
+      ...(holidayEnabled && holidayActive() && holidayBlockRu().includes("по умолчанию носит") ? [{ image_url: HAT_REF_URL }] : []),
       { image_url: STYLE_REF_URL }
     ],
     n: 1,
