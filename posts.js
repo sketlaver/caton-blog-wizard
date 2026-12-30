@@ -1604,18 +1604,51 @@ function buildImagePrompt(placeRefs, modelId, T) {
   const singleTime = frameTimes.length === 1 ? frameTimes[0] : "";
 
   return `${singlePanel
-    ? `Single-panel illustration on a pure white page. Vertical 3:4. One whole scene, no panel borders. ${styleLine}`
-    : `Comic book page with four connected panels on a pure white page. Vertical 3:4. ${styleLine}`}
+    ? `Single-panel illustration on a pure white page. Vertical 3:4. One whole scene fills the page. No panel borders, no gutters, no grid, no collage. ${styleLine}`
+    : `Comic book page, FOUR PANELS, on a pure white page. Vertical 3:4. ${styleLine}`}
 
-THIS IS ONE CONTINUOUS COMIC PAGE: panels belong to the same page layout, not separate floating pictures. Keep shared gutters and shared page structure.
-NO COLLAGE OF ROTATED POSTCARDS.
-The dominant panel, if any, must still belong to the same page grid.
+${singlePanel ? "" : `CRITICAL PAGE LAYOUT RULES — HIGHEST PRIORITY AFTER CHARACTER IDENTITY:
+- This must read as ONE continuous COMIC BOOK PAGE, not as four separate pictures.
+- The four panels belong to the SAME shared page layout with SHARED GUTTERS and CONNECTED DIVIDER LINES.
+- NEVER draw the page as a collage of separate images, screenshots, film stills, postcards, cards, or photos laid on white paper.
+- NEVER make panels look like independent floating rectangles with empty white space around each one.
+- The viewer must instantly read the result as a designed comic page, not a set of separate vertical illustrations.
+- All panels are parts of one page grid. They touch the same layout system and are separated only by comic gutters/divider lines.
+- Panel borders are boundaries BETWEEN NEIGHBORING PANELS, not frames around isolated pictures.
+- If borders are angled or rounded, they still function as connected comic panel borders inside one shared page.
+- Keep visible comic gutters between panels.
+- At least one panel should clearly feel DOMINANT in size, but still remain part of the same page grid.
+- No film-strip look, no storyboard sheet look, no moodboard look, no collage look.
+
+ANTI-COLLAGE ENFORCEMENT:
+- No floating postcard-like images.
+- No separate tilted cards on a white page.
+- No isolated framed scenes with big white margins around each one.
+- No “four phone wallpapers stacked together”.
+- No “photo collage”.
+- No “four separate screenshots”.
+- The whole image is ONE comic page first, and only then four scenes.
+
+PANEL SHAPE RULE:
+- Use lively comic panel borders: angled, slightly irregular, rounded when appropriate.
+- Avoid rigid boring equal rectangles if possible.
+- But panels must remain readable and connected into one page composition.
+- Panels never overlap each other as separate cards.
+- Thin panel outlines are allowed; thick poster frames are not.
+
+OBJECT BREAK-OUT RULE:
+- If any object breaks a panel border, it crosses into a neighboring panel or gutter INSIDE the same page.
+- Never let a panel element float into empty white page space as if it were a detached poster.
+
+LAYOUT TO FOLLOW:
+${currentLayout ? getLayoutEn() : "Create a dynamic connected four-panel comic layout with one dominant panel and connected gutters."}
+`}
 
 TOP PRIORITIES:
 1. CATON identity
-2. the exact action of the storyboard
-3. the readable visual peak of the idea
-4. clean page readability
+2. one continuous comic page layout ${singlePanel ? "" : "with four connected panels"}
+3. the exact action of the storyboard
+4. the readable visual peak of the idea
 5. no humans
 
 SECONDARY:
@@ -1624,7 +1657,8 @@ SECONDARY:
 8. festive decor only if active
 9. cinematic flavor
 
-BRAND SIGN: the red neon sign "CATON" must be visible exactly once somewhere naturally in the image.
+BRAND SIGN:
+The red neon sign "CATON" must be visible exactly once somewhere naturally in the image.
 
 CHARACTER:
 ${getCatReference()}
@@ -1654,7 +1688,7 @@ ${pp.drawability_risk ? `- avoid this misunderstanding: ${T.passport_drawability
 
 STORYBOARD:
 ${buildFramesText(T)}
-${!singlePanel && currentLayout ? `- page layout: ${getLayoutEn()}` : ""}
+${!singlePanel && currentLayout ? `- page layout reminder: ${getLayoutEn()}` : ""}
 
 DRAWING PRINCIPLES:
 - One clear readable action per panel
@@ -1668,6 +1702,7 @@ DRAWING PRINCIPLES:
 - If a tool is central, it must be visible and active
 - For Subscribers: the digits of the subscriber count are part of the world, not overlay text
 - For Work: the detective tool helps create the gag visually
+${singlePanel ? "" : "- Readability test: if you squint at the result, it should still clearly read as a COMIC PAGE, not a collage of four separate pictures."}
 
 TEXT RULE:
 No text except:
@@ -1680,7 +1715,14 @@ NEGATIVE:
 - no photorealism
 - no 3D render look
 - no floating separate postcard panels
-- no random extra joke replacing the intended visual peak`;
+- no photo collage
+- no storyboard sheet
+- no set of separate screenshots
+- no detached framed mini-posters
+- no magazine contact sheet look
+- no film strip look
+- no independent vertical cards on white background
+- do not sacrifice page layout unity for prettier individual panels`;
 }
 
 // ---------- Generate image ----------
