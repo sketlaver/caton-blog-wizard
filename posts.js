@@ -1610,6 +1610,14 @@ function buildImagePrompt(placeRefs, modelId, T) {
 ${singlePanel ? "" : `CRITICAL PAGE LAYOUT RULES — HIGHEST PRIORITY AFTER CHARACTER IDENTITY:
 - This must read as ONE continuous COMIC BOOK PAGE, not as four separate pictures.
 - The four panels belong to the SAME shared page layout with SHARED GUTTERS and CONNECTED DIVIDER LINES.
+- The page must feel VERTICAL and read from top to bottom, using the natural 3:4 portrait format.
+- Avoid a balanced square 2x2 grid look.
+- Avoid making the page feel like two equal rows of similar weight.
+- The DOMINANT panel must be obviously larger than every other panel, not just slightly larger.
+- The dominant panel should control the page rhythm and make the composition feel tall, not boxy.
+- At least one smaller panel should feel clearly secondary in size, so the hierarchy is unmistakable.
+- Prefer a cascading or vertically flowing composition over a balanced checkerboard arrangement.
+- Do not make all four panels feel equally important.
 - NEVER draw the page as a collage of separate images, screenshots, film stills, postcards, cards, or photos laid on white paper.
 - NEVER make panels look like independent floating rectangles with empty white space around each one.
 - The viewer must instantly read the result as a designed comic page, not a set of separate vertical illustrations.
@@ -1617,7 +1625,7 @@ ${singlePanel ? "" : `CRITICAL PAGE LAYOUT RULES — HIGHEST PRIORITY AFTER CHAR
 - Panel borders are boundaries BETWEEN NEIGHBORING PANELS, not frames around isolated pictures.
 - If borders are angled or rounded, they still function as connected comic panel borders inside one shared page.
 - Keep visible comic gutters between panels.
-- At least one panel should clearly feel DOMINANT in size, but still remain part of the same page grid.
+- One panel must be CLEARLY DOMINANT in size — substantially larger than the other three, not just a little larger — while still remaining part of the same connected page grid.
 - No film-strip look, no storyboard sheet look, no moodboard look, no collage look.
 
 ANTI-COLLAGE ENFORCEMENT:
