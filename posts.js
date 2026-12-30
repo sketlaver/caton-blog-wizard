@@ -600,6 +600,19 @@ function getLayoutEn() {
   versionTag.style.cssText = "text-align:center;color:#999;font-size:12px;margin-bottom:12px;letter-spacing:0.5px;";
   versionTag.textContent = `CATON Posts v${WIZARD_VERSION}`;
   step1.insertBefore(versionTag, step1.firstChild);
+
+  const holidayToggle = document.createElement("label");
+  holidayToggle.style.cssText = "display:flex;align-items:center;gap:8px;text-align:center;color:#999;font-size:12px;margin-bottom:12px;cursor:pointer;";
+  const holidayCheckbox = document.createElement("input");
+  holidayCheckbox.type = "checkbox";
+  holidayCheckbox.checked = holidayEnabled;
+  holidayCheckbox.style.cssText = "accent-color:#2a7de1;";
+  holidayCheckbox.addEventListener("change", () => {
+    holidayEnabled = holidayCheckbox.checked;
+  });
+  holidayToggle.appendChild(holidayCheckbox);
+  holidayToggle.appendChild(document.createTextNode("Праздничный период (декор и шапка)"));
+  step1.insertBefore(holidayToggle, step1.firstChild);
   rebuildPlaceSelect();
   if (subscribersBox) {
     subscribersBox.style.display = rubricSelect.value === "Подписчики" ? "block" : "none";
