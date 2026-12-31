@@ -13,7 +13,13 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.0.0";
+const WIZARD_VERSION = "2.1.0";
+// v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
+CONFIG.TEXT_MODELS = [
+  { id: "", label: "Дипсик (по умолчанию)" },
+  { id: "openai/gpt-6-luna", label: "GPT-6 Luna (дешёвая)" },
+  { id: "openai/gpt-5.4", label: "GPT-5.4 (дорогая)" }
+];
 
 // CONFIG объявлен в config.js
 CONFIG.COMIC_MODELS = [
@@ -543,6 +549,11 @@ function getPlaceRefs(maxCount) {
 }
 
 // ---------- UI extra ----------
+function getTextModel() {
+  let m = "";
+  try { m = localStorage.getItem("caton_text_model") || ""; } catch (e) {}
+  return m || CONFIG.MODEL;
+}
 (function injectStep1Extras() {
   const versionTag = document.createElement("div");
   versionTag.style.cssText = "text-align:center;color:#999;font-size:12px;margin-bottom:12px;letter-spacing:0.5px;";
@@ -559,6 +570,26 @@ function getPlaceRefs(maxCount) {
   holidayToggle.appendChild(holidayCheckbox);
   holidayToggle.appendChild(document.createTextNode("Праздничный период (декор и шапка)"));
   step1.insertBefore(holidayToggle, step1.firstChild);
+
+  const tmLabel = document.createElement("span");
+  tmLabel.textContent = "Текстовая модель:";
+  const tmSel = document.createElement("select");
+  tmSel.style.cssText = "padding:6px;font-size:13px;color:#333;";
+  CONFIG.TEXT_MODELS.forEach(m => {
+    const o = document.createElement("option");
+    o.value = m.id;
+    o.textContent = m.label;
+    tmSel.appendChild(o);
+  });
+  tmSel.value = getTextModel();
+  tmSel.addEventListener("change", () => {
+    try { localStorage.setItem("caton_text_model", tmSel.value); } catch (e) {}
+  });
+  const tmWrap = document.createElement("label");
+  tmWrap.style.cssText = "display:flex;align-items:center;gap:8px;color:#999;font-size:12px;margin-bottom:12px;";
+  tmWrap.appendChild(tmLabel);
+  tmWrap.appendChild(tmSel);
+  step1.insertBefore(tmWrap, holidayToggle.nextSibling);
 
   if (subscribersBox) {
     subscribersBox.style.display = rubricSelect.value === "Подписчики" ? "block" : "none";
@@ -804,11 +835,23 @@ ${r === "Работа" ? `СПЕЦПРАВИЛА РУБРИКИ «РАБОТА»
 ` : ""}
 
 ${r === "Подписчики" ? `СПЕЦПРАВИЛА РУБРИКИ «ПОДПИСЧИКИ»:
-- число подписчиков: ${currentData.subscribers || 1}
-- режим сцены: ${subscribersRegime()}
-- один ясный носитель славы
-- цифра подписчиков встроена в сцену как объект мира
-- фанаты только коты, кошки и котята в одежде
+СХЕМА ЧИСЛА: у CATON ровно N подписчиков. N задано снаружи — НЕ выбирай его сам и не увеличивай ради масштаба.
+- N = 1–9 → режим КАМЕРНЫЙ: один-два фаната в кадре; носитель — взгляд фаната или один самодельный предмет (шарф, плакат-каракуля, игрушечный микрофон); эпический масштаб (гигантские статуи, луч в небо, пьедестал выше облаков, космос) ЗАПРЕЩЁН.
+- N = 10–99 → режим РАЙОННЫЙ: 2–5 фанатов; импровизированная слава: самодельный плакат, микрофон, мини-трибуна; масштаб — улица, двор.
+- N = 100–999 → режим ОФИЦИАЛЬНЫЙ: сцена, пьедестал, прожектор, щит, ритуал; масштаб — площадь.
+- N = 1000–9999 → режим ЛЕГЕНДА: статуя, луч в небо; масштаб — город. Только здесь впервые легальны невероятные места.
+- N = 10000+ → режим МИФ: пьедестал выше облаков, невозможная геометрия; масштаб — космос.
+ТЕКУЩЕЕ ЧИСЛО ПОДПИСЧИКОВ: ${currentData.subscribers || 1}.
+ТЕКУЩИЙ РЕЖИМ: ${subscribersRegime()} — сцена обязана быть в этом режиме; другие режимы в этой идее недоступны.
+- Количество фанатов в кадре ≈ N (принцип, не арифметика); эпичность растёт вместе с числом.
+- ФОРМАТ ИДЕИ: ${currentData.panels === "1" ? "все пять идей — зарисовки ОДНОГО кадра: один застывший момент-пик гэга; описывай, что происходит ВНУТРИ кадра, а не последовательность событий (не «сначала… потом…»); пик — самая смешная точка гэга, уже наступившая" : "по умолчанию — зарисовка одного кадра; 4-кадровый сюжет — редкое исключение: максимум 1 идея из 5, и только если гэг не работает одним кадром"}.
+- ФАНАТЫ — ТОЛЬКО КОШАТНИКИ: коты, кошки, котята из Зверополиса — двуногие, в одежде, каждый в своей (у всех разная). Никаких псов и других видов в роли фанатов — табу владельца: у кота нет фанатов собачников, автографов псам он не даёт. Другие звери (пёс, белка, голубь) — нейтральный фон, не фанаты.
+- Фанат может «прятаться», но зритель видит его целиком: лицо, глаза, эмоция всегда читаемы — смешно то, что фанат уверен, будто он скрыт. Укрытие должно быть настоящим (лавка, куст, угол дома), а не столбом фонаря. Если фаната не видно — идея не годится.
+- ЦИФРА НА ОБЪЕКТЕ = N: крупная простая цифра ровно N встроена в сюжет как объект мира — шарф, баннер, плакат, табличка на статуе, флажок. Никаких других чисел на объектах мира. При N=1 гигантская статуя с табличкой «1» — не ошибка, а смешнее всего: легенда при одном фанате. Цифра — часть гэга, а не наложенная надпись; только цифры, без длинных фраз из букв.
+- В каждой идее: один носитель славы (взгляд фаната, экран телевизора, интервью, пьедестал, статуя, баннер, луч), одна реакция кота (важничает, делает вид, что всё под контролем, раздувается, едет в эпик, смущённо-героический) и один читаемый визуальный центр — то, куда глаз смотрит первым и что смешно без подписи. Тест: если нельзя ответить, «что в этом кадре смешнее всего и куда смотрит глаз первым», — идея не собрана.
+- В пакете из пяти идей носитель славы меняется в 2–3 идеях (взгляд фаната → экран телевизора → интервью → статуя → баннер → луч); пять пьедесталов подряд — слабый пакет.
+- ЭТАЛОННЫЕ ИДЕИ (тон и формат, не готовые сюжеты): «Первый поклонник» (кот проходит по улице — один котёнок на тротуаре замирает с глазами-сердечками, кот чуть расправляет осанку); «Замеченный» (несколько фанатов слишком плохо прячутся за лавкой и кустом, кот идёт важнее, чем секунду назад); «Телевизионный ученик» (на экране телевизора CATON, а котёнок на диване в точности копирует его позу); «Памятник при жизни» (гигантская статуя на площади, живой кот внизу машинально зеркалит её позу); «Слишком большая церемония» (маленький пьедестал, а помпа как у мировой премии). Не копируй их содержание — они показывают, как выглядит сильный центр.
+- ЛЕГКО НАРИСОВАТЬ: простая геометрия, один кадр — одна мысль. Если формат — зарисовка, вся идея живёт в одном кадре. Кино-эффекты (луч, драматичный ракурс) уместны. Механика «кто-то следит за котом — и кот это замечает» — легальный тип хода.
 ` : ""}
 
 ЗАДАЧА:
@@ -1030,7 +1073,7 @@ async function generateIdeaPack() {
   if (currentData.place !== "any") await ensurePlaceDescriptions([currentData.place]);
 
   const motorsRes = await zvenoFetch("text", {
-    model: CONFIG.MODEL,
+    model: getTextModel(),
     messages: [{ role: "user", content: [{ type: "text", text: buildMotorPrompt() }] }]
   });
   const motorsJson = parseJsonLoose(motorsRes.choices?.[0]?.message?.content || "");
@@ -1038,7 +1081,7 @@ async function generateIdeaPack() {
   if (motors.length < 8) throw new Error("модель вернула слишком мало моторов");
 
   const ideasRes = await zvenoFetch("text", {
-    model: CONFIG.MODEL,
+    model: getTextModel(),
     messages: [{ role: "user", content: [{ type: "text", text: buildPackIdeasPrompt(motors) }] }]
   });
   const ideasJson = parseJsonLoose(ideasRes.choices?.[0]?.message?.content || "");
@@ -1054,7 +1097,7 @@ async function generateIdeaPack() {
 
   if (weak.length) {
     const repairedRes = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
+      model: getTextModel(),
       messages: [{ role: "user", content: [{ type: "text", text: buildIdeaRepairPrompt(weak.map(x => x.idea)) }] }]
     });
     const repairedJson = parseJsonLoose(repairedRes.choices?.[0]?.message?.content || "");
@@ -1190,15 +1233,15 @@ backToIdeasBtn.addEventListener("click", () => {
 });
 
 const LAYOUT_LIBRARY = [
-  { key: "DYNAMIC TILT", ru: "«ДИНАМИКА»", en: "Template DYNAMIC TILT: the whole page is slightly tilted along one shared slanted axis; the dominant panel is the largest." },
-  { key: "DIAGONAL CASCADE", ru: "«ЛЕСЕНКА»", en: "Template DIAGONAL CASCADE: descending slanted steps; one largest dominant step." },
-  { key: "SHARDS", ru: "«ОСКОЛКИ»", en: "Template SHARDS: panels at different shard-like angles; one clearly dominant panel." },
-  { key: "ROUNDED SOFT", ru: "«МЯГКИЙ АЛЬБОМ»", en: "Template ROUNDED SOFT: softly rounded borders and cozy page rhythm." },
-  { key: "SPLASH PIVOT", ru: "«СПЛЭШ»", en: "Template SPLASH PIVOT: one large central diagonal dominant panel with smaller surrounding panels." }
+  { key: "DYNAMIC TILT", ru: "«ДИНАМИКА» (DYNAMIC TILT): вся страница слегка наклонена (~5–8°) вдоль одной общей наклонной оси; панели — трапеции; доминантная панель — самая крупная (~40–60% страницы).", en: "Template DYNAMIC TILT: the whole page is slightly tilted (~5-8 degrees) along one shared slanted axis; panels are trapezoids with separator lines following that axis; the DOMINANT panel is the largest (~40-60% of the page). Panels NEVER overlap each other; ALWAYS leave a visible gap of free space between panels; thin outlines around panels are fine. Objects may break out of their own panel and reach into a neighboring one (the artist decides which object and where)." },
+  { key: "DIAGONAL CASCADE", ru: "«ЛЕСЕНКА» (DIAGONAL CASCADE): 3–4 параллельных наклонных разделителя; панели идут ступенями сверху вниз; доминант — одна из ступеней, самая крупная.", en: "Template DIAGONAL CASCADE: 3-4 parallel slanted separator lines; panels form descending steps from top to bottom; the DOMINANT panel is the largest step. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." },
+  { key: "SHARDS", ru: "«ОСКОЛКИ» (SHARDS): разделители под разными непараллельными углами, как осколки стекла; доминантная панель заметно крупнее остальных.", en: "Template SHARDS: separator lines run at DIFFERENT, non-parallel angles like broken glass shards; the DOMINANT panel is noticeably larger than the others. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." },
+  { key: "ROUNDED SOFT", ru: "«МЯГКИЙ АЛЬБОМ» (ROUNDED SOFT): панели со скруглёнными мягкими краями и слегка неровными границами, без острых углов; доминант крупнее остальных; самый спокойный и уютный шаблон.", en: "Template ROUNDED SOFT: panels with soft rounded corners and slightly imperfect, gently curved borders; no sharp corners anywhere; the DOMINANT panel is larger than the rest; calm and cozy page." },
+  { key: "SPLASH PIVOT", ru: "«СПЛЭШ» (SPLASH PIVOT): одна большая наклонная доминантная панель пронизывает центр страницы по диагонали, вокруг неё три небольших кадра.", en: "Template SPLASH PIVOT: one large tilted DOMINANT panel cuts diagonally through the center of the page, surrounded by three smaller panels. Panels NEVER overlap; ALWAYS a visible gap between panels; thin outlines are fine. Objects may break out across panel borders (artist decides)." }
 ];
 function getLayoutEn() {
   const t = LAYOUT_LIBRARY.find(x => (currentLayout || "").toUpperCase().includes(x.key));
-  return t ? `${t.en} Panel placement: ${currentLayout}` : currentLayout;
+  return t ? `${t.en} The DOMINANT panel is part of the layout, not a separate poster. Panel placement: ${currentLayout}` : currentLayout;
 }
 
 function buildStoryboardPrompt() {
@@ -1262,6 +1305,8 @@ ${r === "Подписчики" ? `- подписчики: ${currentData.subscrib
 - кадр 4: достоинство восстановлено по ending_mode
 - если 1 панель: сразу давай пик ситуации, без пролога
 
+- СПЕЦ-ЭФФЕКТЫ (язык комиксов): в кадрах помехи и пика — видимый след помехи и звуковая надпись: маленькая, аккуратная, НА РУССКОМ ЯЗЫКЕ, в кавычках («ХРУСТЬ», «СКРИП», «БАЦ»). Один звук на кадр; впиши его в описание кадра вместе с тем, где он стоит и что нарисовано рядом. Реакции кота значками («?!», «Оо», «#$%@») — только в кадре пика; если кот должен сохранять серьёзное лицо (Миссии) — только «?». В кадре 4 (достоинство) — никаких надписей и эффектов: тишина после шума — пуант. Формулы эффектов: «Приключения» — линии ветра, «ВЖУХ», «ШУХ», снежные брызги; «Соседи» — «БАМ», «?!», летающие пёрышки; «Миссии» — «СКРИП» с полосами скольжения, «ХРУСТЬ» с трещинами, «?!» в пике; «Дневниковые зарисовки» — тихая сцена, без эффектов..
+
 ПРАВИЛА ДЛЯ ХУДОЖНИКА:
 - action должен быть физически рисуемым
 - place — коротко и по делу
@@ -1273,10 +1318,31 @@ ${r === "Подписчики" ? `- подписчики: ${currentData.subscrib
 - если рубрика «Подписчики», цифра N встроена в сцену как объект мира
 
 КАМЕРА:
-- shot_size: extreme close-up detail | close-up | medium close shot | medium shot | wide shot | long shot
-- camera_angle: eye-level view | high angle view | low angle view | over-the-shoulder view | peek-from-behind-object view | profile view | front view | three-quarter view
-- focus_subject: кот ~ cat | сосед ~ neighbor | помеха ~ obstacle | предмет ~ object | место ~ place | лапа ~ paw | глаза ~ eyes
+- shot_size (план камеры): деталь | крупный | поясной | средний | общий | дальний
+- camera_angle (ракурс): на уровне глаз | сверху | снизу | с плеча кота | из-за объекта | в профиль | фронтально | три четверти
+- focus_subject (фокус): свободная строка НА РУССКОМ — конкретный объект или деталь, на которой держится камера и что главное в кадре («след на скамейке», «лупа в лапе», «замёрзшая табличка»). Никогда не отвечай общим словом («предмет», «место») — только конкретика.
 - cinematic_accent: none | impact | world_falloff | epic_wide | silhouette_finish | spotlight_focus
+
+${!singlePanel ? `ВЁРСТКА (страница):
+- выбери один шаблон из библиотеки и укажи его НАЗВАНИЕ в поле layout (латиницей, как в шаблоне) и как разложены панели
+${LAYOUT_LIBRARY.map(x => "- " + x.ru).join("\n")}
+- вёрстка — единая страница комикса: панели соприкасаются тонкими гуттерами; это НЕ коллаж из фотографий и НЕ слайд-шоу на белом фоне
+- доминантная панель — самая крупная часть ЕДИНОЙ сетки, не отдельный постер
+` : ""}
+
+ПРАВИЛО ЖИВОТНЫХ:
+- В мире CATON нет людей. Только антропоморфные животные.
+- Соседи — это всегда звери (пёс, белка, голубь).
+- Других животных описывай абстрактно: без имён и деталей породы — художник нарисует их в том же стиле.
+- Другие животные — соседи, а не жильцы. Собака, белка, голубь живут в своих местах (двор, дерево, крыша), а не в доме кота. В доме кота — только кот.
+
+ЯЗЫК РАСКАДРОВКИ:
+- ВСЕ поля кадров (action, place, mood, focus_subject) пиши ТОЛЬКО на русском языке — хозяин будет читать и редактировать их.
+- Единственное английское поле — scene.season_details (оно идёт художнику напрямую).
+
+ПЛАНЫ КАДРОВ:
+- Соседние кадры должны отличаться планом (не «кот там же, тот же размер»).
+- В 4-кадровой странице используй разнообразие планов: когда сюжет позволяет, хотя бы один «общий» или «дальний» и хотя бы один «крупный» или «деталь». Не повторяй одну композицию четыре раза.
 
 ${singlePanel
   ? `Верни только JSON:
@@ -1353,7 +1419,7 @@ async function refreshStoryboard() {
     if (currentData.place !== "any") await ensurePlaceDescriptions([currentData.place]);
 
     const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
+      model: getTextModel(),
       messages: [{ role: "user", content: buildStoryboardPrompt() }]
     });
     const sb = parseJsonLoose(data.choices?.[0]?.message?.content || "");
@@ -1415,7 +1481,8 @@ function renderStoryboard() {
       f.place,
       f.mood,
       f.shot_size ? "план: " + f.shot_size : "",
-      f.camera_angle ? "ракурс: " + f.camera_angle : ""
+      f.camera_angle ? "ракурс: " + f.camera_angle : "",
+      f.focus_subject ? "фокус: " + f.focus_subject : ""
     ].filter(Boolean).join(" · ");
     card.innerHTML = `
       <div class="content">
@@ -1444,6 +1511,69 @@ function renderStoryboard() {
     tRow.appendChild(tLabel);
     tRow.appendChild(tSel);
     block.appendChild(tRow);
+
+    const eRow = document.createElement("div");
+    eRow.style.cssText = "margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
+    const eLabel = document.createElement("span");
+    eLabel.style.cssText = "font-size:13px;color:#666;";
+    eLabel.textContent = "Действие:";
+    const eInput = document.createElement("input");
+    eInput.type = "text";
+    eInput.value = f.action || "";
+    eInput.style.cssText = "flex:1;padding:6px;font-size:13px;";
+    eInput.addEventListener("change", () => { f.action = eInput.value; });
+    eRow.appendChild(eLabel);
+    eRow.appendChild(eInput);
+    block.appendChild(eRow);
+
+    const sRow = document.createElement("div");
+    sRow.style.cssText = "margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
+    const sLabel = document.createElement("span");
+    sLabel.style.cssText = "font-size:13px;color:#666;";
+    sLabel.textContent = "План:";
+    const sSel = document.createElement("select");
+    sSel.style.cssText = "padding:4px 6px;font-size:13px;";
+    ["", "деталь", "крупный", "поясной", "средний", "общий", "дальний"].forEach(s => {
+      const o = document.createElement("option");
+      o.value = s;
+      o.textContent = s || "—";
+      sSel.appendChild(o);
+    });
+    sSel.value = SHOT_EN[f.shot_size] ? f.shot_size : "";
+    sSel.addEventListener("change", () => { f.shot_size = sSel.value; });
+    sRow.appendChild(sLabel);
+    sRow.appendChild(sSel);
+
+    const aLabel = document.createElement("span");
+    aLabel.style.cssText = "font-size:13px;color:#666;margin-left:8px;";
+    aLabel.textContent = "Ракурс:";
+    const aSel = document.createElement("select");
+    aSel.style.cssText = "padding:4px 6px;font-size:13px;";
+    ["", "на уровне глаз", "сверху", "снизу", "с плеча кота", "из-за объекта", "в профиль", "фронтально", "три четверти"].forEach(a => {
+      const o = document.createElement("option");
+      o.value = a;
+      o.textContent = a || "—";
+      aSel.appendChild(o);
+    });
+    aSel.value = ANGLE_EN[f.camera_angle] ? f.camera_angle : "";
+    aSel.addEventListener("change", () => { f.camera_angle = aSel.value; });
+    sRow.appendChild(aLabel);
+    sRow.appendChild(aSel);
+    block.appendChild(sRow);
+
+    const fRow = document.createElement("div");
+    fRow.style.cssText = "margin-top:6px;display:flex;align-items:center;gap:8px;";
+    const fLabel = document.createElement("span");
+    fLabel.style.cssText = "font-size:13px;color:#666;";
+    fLabel.textContent = "Фокус:";
+    const fInput = document.createElement("input");
+    fInput.type = "text";
+    fInput.value = f.focus_subject || "";
+    fInput.style.cssText = "flex:1;padding:6px;font-size:13px;";
+    fInput.addEventListener("change", () => { f.focus_subject = fInput.value; });
+    fRow.appendChild(fLabel);
+    fRow.appendChild(fInput);
+    block.appendChild(fRow);
 
     storyboardEl.appendChild(block);
   });
@@ -1516,6 +1646,7 @@ function collectRuPieces() {
     if (f.action) pieces.push({ key: `f${i}_action`, text: f.action });
     if (f.place) pieces.push({ key: `f${i}_place`, text: f.place });
     if (f.mood) pieces.push({ key: `f${i}_mood`, text: f.mood });
+    if (f.focus_subject) pieces.push({ key: `f${i}_focus`, text: f.focus_subject });
   });
   return pieces;
 }
@@ -1527,7 +1658,7 @@ async function translateToEn() {
   const prompt = "Translate each numbered line to English. Keep the meaning exact. Do NOT add details, do NOT explain, do NOT embellish. If there is a Russian sound caption in quotes, keep it in Russian exactly. Reply with a numbered list only.\n\n" + list;
 
   const data = await zvenoFetch("text", {
-    model: CONFIG.MODEL,
+    model: getTextModel(),
     messages: [{ role: "user", content: [{ type: "text", text: prompt }] }]
   });
 
@@ -1552,10 +1683,383 @@ IDENTITY LOCK: proportions, head and muzzle shape, fur color and pattern, eye an
 }
 
 function subscribersArtEn() {
-  return `SUBSCRIBERS RUBRIC: Subscriber count is ${currentData.subscribers || 1}. Fans of CATON must be anthropomorphic cats only, each in their own clothes. The large simple digits of the subscriber count must appear in the scene as a real object. This is not a neutral tribute poster: one readable visual joke, one clear center.`;
+  return `SUBSCRIBERS RUBRIC ("Подписчики") — celebration of CATON's growing fanbase. Subscriber count: ${currentData.subscribers || 1}.
+FAN RULE: All fans of CATON must be anthropomorphic cats only — cats, she-cats and kittens from a Zootopia-like world: bipedal, in simple everyday clothes, EACH WEARING THEIR OWN OUTFIT (varied clothing, never identical clones). NO dogs and NO other species as fans. Other animals, if present, stay neutral background — they are NOT fans.
+FAN VISIBILITY RULE: a fan who is "hiding" must remain FULLY visible to the reader — face, eyes and emotion clearly readable at all times. The joke is that the fan BELIEVES he is hidden, not that the reader cannot see him. Never draw a fan so hidden that he disappears from the frame. Hiding spots must be real (bench, bush, corner of a building) — never a thin lamp post.
+SCALE RULE: the number of fans and the epic scale of the scene follow the subscriber count: intimate and small at low numbers; a small organized group at 10–99; official ceremony (stage, pedestal, spotlight) at 100–999; a legend materialized (giant statue, square, beam of light) at 1000–9999; impossible mythic scale (pedestal reaching the sky, statue above the clouds) only at very large numbers. Epic scale may break normal world scale IN THIS RUBRIC ONLY.
+NUMBER HOOK (MANDATORY): large simple digits of the subscriber count MUST appear in the scene as a real-world object — a sign, banner, poster, plaque on a statue, flag. The number is built INTO the scene, not overlaid on top of the image; no floating graphic text. Short digits only (e.g. "1", "10", "100", "1000") — no long sentences, no garbled lettering. The digits are part of the joke's reading.
+NOT A TRIBUTE POSTER: this is not a neutral celebration card. Every page contains one readable visual joke — a disproportion between fame and its current appearance. CATON reacts: he may feel bigger than the moment, act in control, or become a monument of himself. One clear visual center; the scene reads without any caption.
+SCREEN RULE: if a TV screen appears, it shows one simple readable image of CATON — no interface, no text, no teletext, no complex frame-in-frame. The screen stays secondary to the joke.`;
 }
 
-const WORK_ART_EN = `WORK RUBRIC: CATON is a private detective. Small personal office or everyday location, never police, never noir movie excess. A detective tool must be visibly in use when the storyboard implies it. CATON may look dramatically serious, but he has no superpowers. No humans, no police, no real weapons, no crime-scene tape, no pet-bowl logic.`;
+// v1.11.1: вычисляемый режим сцены по числу подписчиков
+function subscribersRegime() {
+  const N = currentData.subscribers || 1;
+  if (N < 10) return "КАМЕРНЫЙ — один-два фаната в кадре; носитель: взгляд фаната или один самодельный предмет (шарф, плакат-каракуля, игрушечный микрофон); эпический масштаб запрещён";
+  if (N < 100) return "РАЙОННЫЙ — 2–5 фанатов; импровизированная слава: самодельный плакат, микрофон, мини-трибуна; масштаб улицы/двора";
+  if (N < 1000) return "ОФИЦИАЛЬНЫЙ — сцена, пьедестал, прожектор, щит; масштаб площади";
+  if (N < 10000) return "ЛЕГЕНДА — статуя, луч в небо; масштаб города";
+  return "МИФ — пьедестал выше облаков, невозможная геометрия; масштаб космоса";
+}
+
+function buildImagePrompt(placeRefs, modelId, T) {
+  placeRefs = placeRefs || [];
+  T = T || {}; // v1.0: английские версии идеи и кадров (переводит дипсик)
+  const singlePanel = currentData.panels === "1";
+  const placeRefText = placeRefs.length
+    ? `Attached place references: ${placeRefs.map((p, i) => `reference ${i + 2} = ${p.label}`).join("; ")}.`
+    : "No place reference attached — keep the same house consistent across panels.";
+
+  const styleRefText = `Reference ${placeRefs.length + 2} = the STYLE reference: Take ONLY the rendering language from this image (cel shading, outlines, palette). DO NOT copy the pose, camera angle, or composition from the reference. The pose and scene come strictly from the text storyboard.`;
+
+  const isLite = (modelId || "").toLowerCase().includes("lite");
+  const styleLine = isLite
+    ? "Pure 2D cel-shaded comic style — NOT a 3D render — with SOFT volume: clean outlines, gentle shading, subtle shadows — keep a sense of roundness and depth in faces, fur and objects; do NOT flatten the image into hard flat fills."
+    : "Pure 2D cel-shaded comic style — NOT a 3D render — with SOFT volume: bold clean outlines, gentle shading, subtle shadows — keep a sense of roundness and depth in faces, fur and objects; do NOT flatten the image into hard flat fills. NO glossy highlights, NO glass reflections, NO photorealistic textures, NO 3D rendering — keep the cartoon poster look at all times.";
+
+  const frameTimes = Array.from(new Set(currentStoryboard.map(f => f.time_of_day).filter(Boolean)));
+  const singleTime = frameTimes.length === 1 ? frameTimes[0] : "";
+
+  return `${singlePanel
+    ? `Single-panel illustration on a PURE WHITE page. Vertical 3:4. One complete scene fills the whole page: no panel borders, no gutters, no grid, no page layout. ${styleLine}`
+    : `Comic book page, FOUR panels on a PURE WHITE page with visible gutters between panels. Vertical 3:4. ${styleLine}`}
+
+BRAND SIGN (HIGHEST PRIORITY): the red neon sign "CATON" is the blog's brand mark — it MUST be visible in EVERY image, exactly ONCE. Place it naturally: on a wall in the background of one panel, on the page itself, or in a window reflection. If it comes down to choosing between a special effect and the sign — keep the sign.
+
+CHARACTER (match the FIRST attached reference photo EXACTLY):
+${getCatReference()}${currentData.rubric === "Работа" ? `\n\n${WORK_ART_EN}` : currentData.rubric === "Подписчики" ? `\n\n${subscribersArtEn()}` : ""}
+
+PLACE: a quiet AMERICAN SUBURB house — cozy interiors (living room with fireplace, kitchen, bedroom, bathroom, hallway, attic, basement), front yard with porch, small park. NO rural village, NO barns. ${placeRefText} A place reference shows WHAT EXISTS there (decor, furniture) — not the camera angle or the style; repaint the current season and time of day on top of it.
+
+STYLE REFERENCE: ${styleRefText}
+
+SCENE: ${singleTime ? `time of day — ${singleTime} for EVERY panel, one lighting.` : "time of day is set per panel in the frames below — follow it panel by panel."} Season — ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]}: background only (windows, outdoors, decor). Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season. ${holidayActive() ? "HOLIDAY PERIOD (Nov 20 — Jan 14) is ON: festive decor (tree, garlands, window lights, wreaths, gift boxes) is present by default in the house (all rooms and the yard), in the park and in town; keep decor IDENTICAL across panels (CONSISTENT DETAILS). No decor in forest, mountains or beach — nature stays undecorated. The cat wears a red Santa-style hat with a long folded tail ending in a large white pompom by default in EVERY panel, in any location. HAT LOCK: the hat is MANDATORY and clearly visible in EVERY panel, from the first to the final one — never remove it, never replace it with a beanie, a short knit cap, a small-pompom hat or any other headwear, never change its shape or color between panels, never forget it in any panel; the only exceptions are a clear story reason (bathing, sleeping). Treat the Santa hat as part of CATON's character identity for this page, on the same priority level as glasses and hoodie. Use the hat_ref image as the ONLY source of the hat (shape, color, trim, pompom) — take ONLY the hat from it, ignore whatever is wearing it; keep the SAME hat identical in all frames. MANDATORY: when the hat is worn, the cat's ears must NOT be visible or drawn anywhere — the hat covers them completely; show mood through eyes, mouth and body posture. The whiskers on the muzzle are always visible — the hat never covers them." : "HOLIDAY PERIOD is OFF: NO festive decor (no tree, garlands, window lights, wreaths, gift boxes) and NO winter hat, even if the season is winter."} Storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "choose fitting details yourself"}. If the time of day is evening: depict a golden SUNSET more often than darkness (low sun, warm orange-gold light); darkness only when the story truly requires night. Dramatic cinematic effects named in the frames (darkened background, spotlight beam on the cat, cracked ground after a jump, wind tearing something away, snow falling from a branch) are MANDATORY and clearly visible — they are part of the event, not decoration; otherwise camera, pose and light stay free with you. If the story involves a festive tree, garland or gifts: evening or night with the garland lights ON — daylight in such a scene is a mistake.
+
+STORY:
+- Idea: ${T.idea || currentIdea}
+- What happens in the ${singlePanel ? "panel" : "panels"}:
+${buildFramesText(T)}
+${!singlePanel && currentLayout ? `- Page layout: ${getLayoutEn()}\n` : ""}
+- The scene contains ONLY animals: no humans anywhere.
+- CINEMATIC ACCENT is a directorial device: one panel per page may feel like a frame from a big animated film. Follow the per-panel "CINEMATIC ACCENT" cues in STORY; do not add smoke, wind or spray unless the scene itself calls for it — the accent enhances the scene, it never replaces the event.
+- Anything carried in the mouth (icicle, sausage, toy) must be CLAMPED BETWEEN THE TEETH: the teeth visibly grip the object. The object NEVER floats or hangs beside the mouth without contact.
+PRINCIPLES:
+- SIMPLE AND READABLE: one clear action per panel. Give the artist freedom: poses, dynamics, camera angles and comic effects (speed lines, arcs, snow spray, flying debris) are his choice — a lively drawing beats a rule-following one.
+- COMIC EFFECTS: when the storyboard shows a visual trace of the obstacle (cracks in the snow crust, skid marks on the floor, snow spray, flying debris, a glow around a suddenly appeared product) — draw it FIRST: the trace carries the obstacle. Add small, neat Russian sound captions (for example: «ХРУСТЬ», «БАЦ», «ПШИК»); NEVER use sound captions starting with «ВЖУ» (ВЖУХ, ВЖУН, и т.п.) — they are forbidden; use other clear Russian sounds near the physical impact — small lettering, never half of the picture; the trace is primary, the caption is secondary. Cat's symbolic reactions («?!», «Оо», «#$%@») — only in the peak panel, exactly as the storyboard says. In the final panel — no effects, no captions: silence is the punchline.
+- ELEMENTAL FORCES: draw the elemental force itself (wind, blizzard, falling snow): dense snow flying diagonally in ONE clear direction, low snow haze, snowbanks leaning with the wind. Comic-style motion lines may support the flow, but the flying snow itself is primary. Wind with no visible trace reads as no wind at all.
+- CONSISTENT DETAILS: recurring objects stay identical across ALL panels — the same window (same shape, same sections), the same furniture, the same stairs and ladder design, the same beams. Do not change the shape of a window, the design of a ladder, or the height of a beam between panels. If the cat sits on a beam or a platform, it stays at the same height in every panel.
+- SCALE LOCK: the cat is about the size of a human (bipedal, adult cat). In every panel the cat must be proportionate to the room: the cat cannot be larger than the furniture. SIZE ANCHORS — measure by what is actually in the scene: standing, the top of the cat's head is about half the height of a full door; sitting on the floor, the cat is about as tall as a sofa's armrest; sitting on furniture, the cat is proportionate to that furniture; the ceiling is far above the cat's head. Never taller than the sofa, never wider than the doorway. If the scene has small openings (attic hatch, basement window), do not shrink the cat to fit them — measure by the full-size furniture around instead. If the panel shows a close-up of the cat, the background must be zoomed in too — do not show the whole room behind a giant cat.
+- DEFEAT ENDING: if the storyboard says the cat accepts defeat, draw him accepting the situation with a proud, calm face (e.g., sitting inside the box, wearing the hat). No sadness, no tears, no pity — it must look like the cat's own choice.
+- DYNAMIC MOVEMENT: draw the character in the MIDDLE of the action (mid-step, mid-pull, mid-fall), not as a static pose. When the cat moves, the background moves with him: objects behind him slide away, objects he approaches grow slightly larger. The final dignified panel stays still.
+${singlePanel ? "- Panel 1 sets the scene; the single panel is a quiet whole-page scene." : "- Panel 1 sets the scene; panel 2 grows the friction; panel 3 is THE PEAK — the biggest moment; panel 4 is the happy, dignified ending."}
+- Emotions change visibly from panel to panel, following the storyboard.
+- The cat may look SILLY and endearing — instincts, stubbornness and physics betray him constantly; that is his nature. Forbidden: frantic panic, grimacing, clowning for an audience. The cat never knows he is funny. Even shock stays composed.
+- Objects have rubbery cartoon physics (boxes squish, stretch, squeeze through narrow gaps); the cat himself stays SOLID and anatomically normal.
+
+STRICT NEGATIVE:
+- NO text except: (a) the neon "CATON" sign, (b) small Russian sound captions and symbol reactions written in the storyboard (e.g. «ХРУСТЬ», «?!») — draw them exactly as written.
+- NO photorealism;${singlePanel ? "" : " no overlapping or merged panels."}
+- NO humans anywhere: no human characters, no human hands, no human silhouettes — only animals.\n\nFINAL STYLE REMINDER (reads last, applies always): pure 2D cel-shaded comic illustration — clean outlines, soft volume, flat 2D rendering — NOT a 3D render, NOT photorealistic. Keep the cartoon poster look until the end.`;
+}
+
+// ---------- Перевод для художника (v3.32): художнику уходит только английский ----------
+function collectRuPieces() {
+  const pieces = [
+    { key: "idea", text: currentIdea },
+    { key: "seasonDetails", text: currentScene.seasonDetails }
+  ].filter(p => p.text);
+  currentStoryboard.forEach((f, i) => {
+    if (f.action) pieces.push({ key: `f${i}_action`, text: f.action });
+    if (f.place) pieces.push({ key: `f${i}_place`, text: f.place });
+    if (f.mood) pieces.push({ key: `f${i}_mood`, text: f.mood });
+  });
+  return pieces;
+}
+
+// Переводит всё, что уходит в промт художника, на английский.
+// Переводит дипсик (CONFIG.MODEL) — дёшево и при каждой генерации.
+// Дословно, без добавлений: простота кадров сохраняется.
+// Если перевод не удался — художнику уходят русские кадры (Seedream их понимает).
+async function translateToEn() {
+  const pieces = collectRuPieces();
+  if (!pieces.length) return null;
+  const list = pieces.map((p, i) => `${i + 1}. ${p.text}`).join("\n");
+  const prompt = "Translate each numbered line to English. Translate word-for-word: do NOT add details, do NOT change the meaning, do NOT shorten. EXCEPT: sound words and captions in quotes (for example «ХРУСТЬ», «БАЦ») and symbol reactions («?!», «Оо», «#$%@») are NOT translated — keep them in Russian exactly as written and mark them in the English line as: Russian caption: «БАЦ». Reply with a numbered list, one number per line, no explanations.\n\n" + list;
+  const data = await zvenoFetch("text", {
+    model: CONFIG.MODEL,
+    messages: [{ role: "user", content: [{ type: "text", text: prompt }] }]
+  });
+  const text = data.choices?.[0]?.message?.content || "";
+  const map = {};
+  String(text).split("\n").forEach(line => {
+    const m = String(line).trim().match(/^(\d+)[.)]\s*(.+)$/);
+    if (m) map[parseInt(m[1], 10) - 1] = m[2];
+  });
+  const T = {};
+  pieces.forEach((p, i) => { if (map[i]) T[p.key] = map[i]; });
+  return Object.keys(T).length ? T : null;
+}
+
+generateComicBtn.addEventListener("click", async () => {
+  const count = Math.min(5, Math.max(1, parseInt(variantCountInput && variantCountInput.value, 10) || 1));
+  comicStatus.textContent = count > 1 ? `Рисую комикс — вариантов: ${count}…` : "Рисую комикс…";
+  comicStatus.style.display = "block";
+  comicError.textContent = "";
+  comicResult.innerHTML = "";
+  generateComicBtn.disabled = true;
+  let placeRefs = getPlaceRefs(3);
+  try { await ensurePlaceDescriptions([currentData.place].concat(placeRefs.map(p => p.name)).filter(Boolean)); } catch (e) { /* проба расширений не удалась — референс места уйдёт без подстраховки */ }
+  let T = null;
+  try { T = await translateToEn(); } catch (e) { /* перевод не удался — художнику уходят русские кадры */ }
+  const model = document.getElementById("modelSelect").value;
+  const body = {
+    model,
+    prompt: buildImagePrompt(placeRefs, model, T),
+    input_references: [
+      { image_url: "https://sketlaver.github.io/caton-blog-wizard/cat_ref.jpg" },
+      ...placeRefs.filter(p => PLACE_IMAGE_EXT[p.name] !== null).map(p => ({ image_url: placeFilePath(p, PLACE_IMAGE_EXT[p.name] || ".jpeg") })),
+      ...(holidayActive() ? [{ image_url: HAT_REF_URL }] : []),
+      { image_url: STYLE_REF_URL }
+    ],
+    n: 1,
+    aspect_ratio: "3:4"
+  };
+  let selected = false;
+  const renderVariant = (k, src) => {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "margin-bottom:16px;";
+    if (count > 1) {
+      const label = document.createElement("div");
+      label.textContent = `Вариант ${k}`;
+      label.style.cssText = "font-size:13px;color:#666;margin-bottom:6px;";
+      wrap.appendChild(label);
+    }
+    const img = document.createElement("img");
+    img.src = src;
+    img.style.cssText = "width:100%;border-radius:12px;cursor:pointer;box-sizing:border-box;border:3px solid transparent;";
+    img.addEventListener("error", () => {
+      comicError.textContent = (comicError.textContent ? comicError.textContent + " | " : "") + `Вариант ${k}: картинка не загрузилась. Адрес, который вернул шлюз: ` + String(src).slice(0, 200);
+    });
+    const select = () => {
+      lastComicImage = src;
+      comicResult.querySelectorAll("img").forEach(x => x.style.borderColor = "transparent");
+      img.style.borderColor = "#4caf50";
+      selected = true;
+    };
+    img.addEventListener("click", select);
+    if (k === 1) select(); else if (!selected) select();
+    wrap.appendChild(img);
+    comicResult.appendChild(wrap);
+    historyVisionLabel.style.display = "block";
+    historyVision.style.display = "block";
+    historyBtn.style.display = "block";
+  };
+  const jobs = [];
+  for (let k = 1; k <= count; k++) {
+    jobs.push(
+      zvenoFetch("images", body)
+        .then(data => {
+          const item = data?.data?.[0];
+          let src = item?.url || (item?.b64_json ? (String(item.b64_json).startsWith("data:") ? item.b64_json : `data:image/jpeg;base64,${item.b64_json}`) : null);
+          if (src && !src.startsWith("data:")) {
+            if (src.startsWith("//")) src = "https:" + src;
+            else if (src.startsWith("/")) {
+              try { src = new URL(CONFIG.WORKER_URL).origin + src; } catch (e) { /* адрес не распознался — оставляем как есть, покажет onerror */ }
+            }
+          }
+          if (!src) throw new Error("не найден URL картинки. Ответ шлюза: " + JSON.stringify(data).slice(0, 300));
+          renderVariant(k, src);
+        })
+        .catch(e => {
+          comicError.textContent = (comicError.textContent ? comicError.textContent + " | " : "") + `Вариант ${k}: ` + e.message;
+        })
+    );
+  }
+  await Promise.all(jobs);
+  generateComicBtn.disabled = false;
+  if (publishedBtn) publishedBtn.style.display = "inline-block";
+  comicStatus.textContent = "";
+  comicStatus.style.display = "none";
+});
+
+// ---------- Шаг «История» ----------
+(function injectHistoryUI() {
+  historyVisionLabel = document.createElement("div");
+  historyVisionLabel.textContent = "Моя оценка картинки (что я вижу — необязательно, но учитывается)";
+  historyVisionLabel.style.cssText = "display:none;font-size:12px;color:#999;margin-top:12px;";
+  comicResult.parentNode.insertBefore(historyVisionLabel, comicResult.nextSibling);
+
+  historyVision = document.createElement("textarea");
+  historyVision.placeholder = "Что реально происходит на картинке: что попало в кадры, что пропало, как кот на самом деле застрял…";
+  historyVision.style.cssText = "display:none;width:100%;min-height:90px;box-sizing:border-box;padding:10px;font-size:14px;";
+  comicResult.parentNode.insertBefore(historyVision, historyVisionLabel.nextSibling);
+
+  historyBtn = document.createElement("button");
+  historyBtn.textContent = "Написать историю";
+  historyBtn.style.cssText = "display:none;width:100%;margin-top:16px;padding:12px;";
+  historyBtn.addEventListener("click", generateHistory);
+  comicResult.parentNode.insertBefore(historyBtn, comicResult.nextSibling);
+
+  historyStatus = document.createElement("div");
+  historyStatus.style.cssText = "color:#777;font-size:14px;margin-top:8px;display:none;";
+  comicResult.parentNode.insertBefore(historyStatus, historyBtn.nextSibling);
+
+  historyError = document.createElement("div");
+  historyError.style.cssText = "color:#c00;font-size:14px;margin-top:6px;";
+  comicResult.parentNode.insertBefore(historyError, historyStatus.nextSibling);
+
+  historyResult = document.createElement("div");
+  historyResult.style.cssText = "display:none;margin-top:12px;padding:16px;background:#fafafa;border-radius:12px;line-height:1.6;white-space:pre-wrap;";
+  comicResult.parentNode.insertBefore(historyResult, historyError.nextSibling);
+
+  historyRefreshBtn = document.createElement("button");
+  historyRefreshBtn.textContent = "Обновить историю";
+  historyRefreshBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;";
+  historyRefreshBtn.addEventListener("click", generateHistory);
+  comicResult.parentNode.insertBefore(historyRefreshBtn, historyResult.nextSibling);
+
+  historyCopyBtn = document.createElement("button");
+  historyCopyBtn.textContent = "Копировать историю";
+  historyCopyBtn.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;";
+  historyCopyBtn.addEventListener("click", async () => {
+    const text = historyResult.textContent.trim();
+    if (!text) return;
+    const done = () => {
+      historyCopyBtn.textContent = "Скопировано ✓";
+      setTimeout(() => { historyCopyBtn.textContent = "Копировать историю"; }, 2000);
+    };
+    try {
+      await navigator.clipboard.writeText(text);
+      done();
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      done();
+    }
+  });
+  comicResult.parentNode.insertBefore(historyCopyBtn, historyRefreshBtn.nextSibling);
+})();
+
+function buildStoryPrompt(userVision) {
+  const r = currentData.rubric;
+  const rubricPrompt = rubricPromptText(r);
+  const storyboardText = currentStoryboard.map((f, i) => {
+    const extras = [f.place, f.mood].filter(x => x).join(", ");
+    return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
+  }).join("\n");
+
+  const visionText = userVision && userVision.trim()
+    ? `ВИДЕНИЕ ХОЗЯИНА (что реально происходит на картинке, по его наблюдению — ПРИОРИТЕТ):
+${userVision.trim()}
+Если видение расходится с раскадровкой — верь видению: строй сюжет по нему. Раскадровка — только замысел, который мог не получиться на картинке.
+`
+    : "";
+
+  return `Ты — голос CATON, летописец его дневника. На входе: готовая страница комикса (приложена как картинка) и раскадровка (замысел сцены).
+
+РАСКРАДРОВКА (замысел):
+${currentScene.timeOfDay ? `Сцена: ${currentScene.timeOfDay}${currentScene.seasonDetails ? `, ${currentScene.seasonDetails}` : ""}\n` : ""}${storyboardText}
+${visionText}
+Рубрика: ${r}
+Промт рубрики: ${rubricPrompt}
+Идея: ${currentIdea}
+
+ПРАВИЛО ЖИВОТНЫХ:
+- В мире CATON нет людей. Только антропоморфные животные.
+- Соседи — это всегда звери (пёс, белка, голубь), без имён и деталей породы.
+- Другие животные — соседи, а не жильцы. Собака, белка, голубь живут в своих местах (двор, дерево, крыша), а не в доме кота. В доме кота — только кот.
+
+ГОЛОС CATON:
+— CATON — серьёзный герой в несерьёзной вселенной. Он не побеждает абсурд — он сохраняет достоинство внутри него. Кот может быть нелепым и милым: инстинкты, упрямство и физика подводят его — так он остаётся котом. Но он никогда не дурачится на публику и не понимает, что смешон. Дуга записи (для комикса из четырёх панелей; в зарисовке — один живой момент): обычный план → раздражение → пик события (у каждой рубрики свой род пика) → достоинство восстановлено.
+— Тон: сухой, мемуарный, слегка высокомерный хроникёр собственных бедствий. Он не унижает себя первым: вместо «я дурак» — сухая констатация чужой вины, сказанная как факт о мире.
+
+ПРИЁМЫ ЖИВОЙ РЕЧИ (выбери 3–4 разных на пост). Примеры внутри — образец интонации и структуры: ДОСЛОВНО их не копируй, придумывай свои фразы в том же духе:
+1. Числа с притворной точностью: «Десять минут. Двадцать. Потом час.», «Четыре раза. Может, шесть.»
+2. Псевдологика вслух с серьёзным лицом: «Значит, они играют на одном поле», «На самом деле — не было.»
+3. Поправка в скобках: «Я контролировал ситуацию (нет)»
+4. Реплики и взгляды: короткий обмен с соседями; вопрос взглядом — ответ одним словом.
+5. Обычные детали как норма мира: соседи-животные, фикус, счёт за проживание, поездка за покупками — на их фоне абсурд читается смешнее.
+6. Отсылка к прошлому подвигу кота как к установленному факту: «Так я победил соседского пса» — без объяснений.
+7. Словарные слова (ситуация, обстоятельства, регламент, избыточно, чрезмерно, мощность, характер, последствия) — точечная приправа: максимум 2 на пост, не подряд.
+
+ФИРМЕННЫЙ ОБОРОТ — максимум ОДИН на пост (по желанию):
+Формат: короткая сухая ироничная фраза из двух частей через точку, сказанная в момент, когда всё пошло наперекосяк: первая часть — констатация, вторая — короткое следствие. Придумай СВОЙ оборот: уникальный для этого поста, не встречавшийся в прошлых записях. Не строй пост вокруг оборота.
+
+ЗАПРЕЩЕНО: «жесть», «капец», «лол», «офигел» и любой чат-сленг; суетливая паника; гримасничанье и дурачество на публику; слова «быт» и однокоренные; звуковые эффекты и звукоподражания в тексте; слова «панель», «кадр» и нумерация кадров.
+
+${currentData.panels === "1"
+  ? `ШАБЛОН ЗАПИСИ (соблюдай строго; зарисовка — один живой момент, без дуги и развязки):
+ДНЕВНИК CATON.
+Тема: <короткая ироничная тема>
+<зарисовка: один живой момент дня — что кот делает и как он в этом живёт, 3–5 строк>
+Пы.Сы. <короткий панч на той же сцене>`
+  : `ШАБЛОН ЗАПИСИ (соблюдай строго):
+ДНЕВНИК CATON.
+Тема: <короткая ироничная тема>
+<завязка: обычный план кота, будто это рядовой день, 1–2 строки>
+<развитие: событие набирает ход, 2–3 строки>
+<пик: кульминация события — назови конкретно, что произошло на пике, 1–2 строки>
+<достоинство: восстановлено — по рубрике (добыча / позёрство с оправданием / принятие невозможного), 1 строка>
+Пы.Сы. <второй панч, короткий, на другой шутке, чем финал>`}
+
+ТРЕБОВАНИЯ:
+1. Это ИСТОРИЯ, а не описание картинки. Не пересказывай, что нарисовано. Картинка — иллюстрация, а не сюжет.
+2. Не ходи за кадрами по порядку. Хронология — только основа: можно начать с плана, оценки или последствия, если так смешнее. Минимум две строки — мысли кота, которых на картинке нет.
+3. Объём: ${currentData.panels === "1" ? "6–10" : "8–14"} коротких строк (без шапки «ДНЕВНИК CATON.», «Тема:» и «Пы.Сы.»). Каждая строка — законченная фраза или мысль.
+4. Эмодзи: 1–2 на строку, в конце фразы, в тон сказанному. Не в каждой строке обязательно, но не меньше трёх на пост.
+5. Конкретика вместо абстракций: юмор — в реакции кота на конкретную деталь, а не в перечислении состояний.
+6. Если картинка расходится с замыслом — пиши так, чтобы история читалась по картинке.
+7. Пы.Сы. — отдельной строкой, панч №2, не повторяет финальную шутку.
+
+Выдай только текст поста, без пояснений и без кавычек.`;
+}
+
+async function generateHistory() {
+  if (!lastComicImage) {
+    historyError.textContent = "Сначала сгенерируйте страницу комикса.";
+    return;
+  }
+  historyBtn.disabled = true;
+  historyBtn.style.display = "none";
+  historyRefreshBtn.disabled = true;
+  historyError.textContent = "";
+  historyStatus.textContent = "Изучаю страницу и пишу историю…";
+  historyStatus.style.display = "block";
+  try {
+    const data = await zvenoFetch("text", {
+      model: CONFIG.MODEL,
+      messages: [{
+        role: "user",
+        content: [
+          { type: "text", text: buildStoryPrompt(historyVision ? historyVision.value : "") },
+          { type: "image_url", image_url: { url: lastComicImage } }
+        ]
+      }]
+    });
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new Error("пустой ответ");
+    historyResult.textContent = text;
+    historyResult.style.display = "block";
+    historyRefreshBtn.style.display = "block";
+    historyCopyBtn.style.display = "block";
+  } catch (e) {
+    historyError.textContent = "Ошибка: " + e.message;
+  } finally {
+    historyBtn.disabled = false;
+    historyBtn.style.display = "block";
+    historyStatus.textContent = "";
+    historyStatus.style.display = "none";
+    historyRefreshBtn.disabled = false;
+  }
+}
+
+// ---------- Старт ----------
+
+const WORK_ART_EN = `WORK RUBRIC: CATON is a private detective. Small personal office or everyday location, never police, never noir movie excess. A detective tool must be visibly in use when the storyboard implies it. CAMERA RULE: a compact photo camera is allowed only as a small practical tool in CATON's paw (e.g. photographing a clue); the lens points at the clue; the small back panel is not a scene — no readable interface, no screen-centered composition. CATON may look dramatically serious, but he has no superpowers. No humans, no police, no real weapons, no crime-scene tape, no pet-bowl logic.`;
 
 const ACCENT_EN = {
   impact: "comic-book IMPACT: make the movement feel excessive and powerful, with visible force",
@@ -1565,13 +2069,16 @@ const ACCENT_EN = {
   spotlight_focus: "SPOTLIGHT OF SIGNIFICANCE: the background dims and a clear pool of light isolates the important moment"
 };
 
+const SHOT_EN = { "деталь": "extreme close-up detail", "крупный": "close-up", "поясной": "medium close shot", "средний": "medium shot", "общий": "wide shot", "дальний": "long shot" };
+const ANGLE_EN = { "на уровне глаз": "eye-level view", "сверху": "high angle view", "снизу": "low angle view", "с плеча кота": "over-the-shoulder view", "из-за объекта": "peek-from-behind-object view", "в профиль": "profile view", "фронтально": "front view", "три четверти": "three-quarter view" };
+
 function buildFramesText(T) {
   T = T || {};
   return currentStoryboard.map((f, i) => {
     const parts = [`frame ${i + 1}: ${T[`f${i}_action`] || f.action}`];
-    if (f.shot_size) parts.push(`shot: ${f.shot_size}`);
-    if (f.camera_angle) parts.push(`camera: ${f.camera_angle}`);
-    if (f.focus_subject) parts.push(`focus: ${f.focus_subject}`);
+    if (f.shot_size) parts.push(`shot: ${SHOT_EN[f.shot_size] || f.shot_size}`);
+    if (f.camera_angle) parts.push(`camera: ${ANGLE_EN[f.camera_angle] || f.camera_angle}`);
+    if (f.focus_subject) parts.push(`focus: ${T[`f${i}_focus`] || f.focus_subject}`);
     if (T[`f${i}_place`] || f.place) parts.push(`place: ${T[`f${i}_place`] || f.place}`);
     if (T[`f${i}_mood`] || f.mood) parts.push(`expression: ${T[`f${i}_mood`] || f.mood}`);
     if (f.time_of_day) parts.push(`time of day: ${f.time_of_day}`);
@@ -1604,8 +2111,8 @@ function buildImagePrompt(placeRefs, modelId, T) {
   const singleTime = frameTimes.length === 1 ? frameTimes[0] : "";
 
   return `${singlePanel
-    ? `Single-panel illustration on a pure white page. Vertical 3:4. One whole scene fills the page. No panel borders, no gutters, no grid, no collage. ${styleLine}`
-    : `Comic book page, FOUR PANELS, on a pure white page. Vertical 3:4. ${styleLine}`}
+    ? `Single-panel illustration on a PURE WHITE page. Vertical 3:4. One complete scene fills the whole page: no panel borders, no gutters, no grid, no page layout, no collage. ${styleLine}`
+    : `Comic book page, FOUR panels on a PURE WHITE page with visible gutters between panels. Vertical 3:4. ${styleLine}`}
 
 ${singlePanel ? "" : `CRITICAL PAGE LAYOUT RULES — HIGHEST PRIORITY AFTER CHARACTER IDENTITY:
 - This must read as ONE continuous COMIC BOOK PAGE, not as four separate pictures.
@@ -1973,7 +2480,7 @@ async function generateHistory() {
 
   try {
     const data = await zvenoFetch("text", {
-      model: CONFIG.MODEL,
+      model: getTextModel(),
       messages: [{
         role: "user",
         content: [
