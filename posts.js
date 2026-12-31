@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.1.3";
+const WIZARD_VERSION = "2.1.4";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "", label: "Дипсик (по умолчанию)" },
@@ -24,7 +24,8 @@ CONFIG.TEXT_MODELS = [
 // CONFIG объявлен в config.js
 CONFIG.COMIC_MODELS = [
   { id: "bytedance-seed/seedream-5-0-pro", label: "Seedream Pro (качественнее, дороже — по умолчанию)" },
-  { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" }
+  { id: "bytedance-seed/seedream-5-0-lite", label: "Seedream Lite (быстро, дешевле)" },
+  { id: "google/gemini-3-pro-image", label: "Nano Banana Pro (Google: надписи читает лучше)" }
 ];
 
 // ---------- DOM ----------
@@ -97,6 +98,50 @@ async function zvenoFetch(endpoint, body) {
     throw new Error(`HTTP ${res.status}: ${t.slice(0, 300)}`);
   }
   return res.json();
+}
+
+function dataSnippet(data) {
+  try {
+    const t = JSON.stringify(data);
+    return t.length > 500 ? t.slice(0, 500) + "…" : t;
+  } catch (e) { return "(ответ не в JSON)"; }
+}
+
+function extractImageSrc(data) {
+  const found = [];
+  const B64 = "[A-Za-z0-9+/=]{40,}";
+  const DATA_RE = new RegExp("^data:image/[\\w.+-]+;base64," + B64, "i");
+  (function walk(x) {
+    if (typeof x === "string") {
+      if (DATA_RE.test(x)) found.push(x);
+      return;
+    }
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (x && typeof x === "object") {
+      const inline = x.inline_data || x.inlineData;
+      if (inline && typeof inline.data === "string" && inline.data.length > 40) {
+        found.push("data:" + (inline.mime_type || inline.mimeType || "image/png") + ";base64," + inline.data);
+        return;
+      }
+      if (typeof x.b64_json === "string" && x.b64_json.length > 40 && !x.url) {
+        found.push("data:image/jpeg;base64," + x.b64_json);
+        return;
+      }
+      for (const k of Object.keys(x)) walk(x[k]);
+    }
+  })(data);
+  let src = found[0] || null;
+  if (!src) {
+    const t = JSON.stringify(data || "");
+    const m = t.match(new RegExp("data:image/[\\w.+-]+;base64," + B64));
+    if (m) src = m[0];
+  }
+  if (src && src.startsWith("//")) src = "https:" + src;
+  if (src && !src.startsWith("data:")) {
+    const m2 = src.match(/data:image\/[\w.+-]+;base64,([A-Za-z0-9+/=]+)/);
+    if (m2) src = "data:image/jpeg;base64," + m2[1];
+  }
+  return src;
 }
 
 // ---------- Helpers ----------
@@ -1939,20 +1984,28 @@ generateComicBtn.addEventListener("click", async () => {
     historyBtn.style.display = "block";
   };
 
+  const isGoogle = /^google\//.test(model);
+  const googleCall = () => zvenoFetch("text", {
+    model,
+    messages: [{ role: "user", content: [
+      ...body.input_references.map(r => ({ type: "image_url", image_url: { url: r.image_url } })),
+      { type: "text", text: body.prompt }
+    ]}],
+    modalities: ["image", "text"]
+  });
   const jobs = [];
   for (let k = 1; k <= count; k++) {
     jobs.push(
-      zvenoFetch("images", body)
+      Promise.resolve(isGoogle ? googleCall() : zvenoFetch("images", body))
         .then(data => {
-          const item = data?.data?.[0];
-          let src = item?.url || (item?.b64_json ? (String(item.b64_json).startsWith("data:") ? item.b64_json : `data:image/jpeg;base64,${item.b64_json}`) : null);
+          let src = extractImageSrc(data);
           if (src && !src.startsWith("data:")) {
             if (src.startsWith("//")) src = "https:" + src;
             else if (src.startsWith("/")) {
               try { src = new URL(CONFIG.WORKER_URL).origin + src; } catch (e) {}
             }
           }
-          if (!src) throw new Error("не найден URL картинки");
+          if (!src) throw new Error("модель не вернула картинку. Сырой ответ: " + dataSnippet(data));
           renderVariant(k, src);
         })
         .catch(e => {
