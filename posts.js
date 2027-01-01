@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.1.17";
+const WIZARD_VERSION = "2.2.0";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "openai/gpt-6-luna", label: "GPT-6 Luna (по умолчанию — дешёвая)" },
@@ -71,7 +71,9 @@ function updateContextBar() {
   const modelLabel = ms && ms.selectedIndex >= 0 && ms.options[ms.selectedIndex] ? ms.options[ms.selectedIndex].text : "";
   const parts = [
     "CATON v" + WIZARD_VERSION,
-    "Рубрика: " + (currentData.rubric || "не выбрана"),
+    (currentData.rubric === "os"
+      ? "Режим: оси — " + (currentData.axes.scale === "daily" ? "быт" : "город") + " · " + (currentData.axes.tension === "aww" ? "милота" : currentData.axes.tension === "suspense" ? "саспенс" : "смех") + (currentData.axes.motor !== "auto" ? " · " + currentData.axes.motor : "")
+      : "Рубрика: " + (currentData.rubric || "не выбрана")),
     "Время: " + (currentData.timeOfDay === "any" ? "любое" : timeRu),
     "Место: " + (currentData.place === "any" ? "любое" : placeRu),
     "Кадры: " + (currentData.panels === "1" ? "1" : "4"),
@@ -103,6 +105,7 @@ let currentData = {
   place: "any",
   layout: "auto",
   register: "auto",
+  axes: { scale: "city", tension: "laugh", motor: "auto" },
   subscribers: 1
 };
 
@@ -768,6 +771,43 @@ function getTextModel() {
   rgWrap.appendChild(rgSel);
   step1.insertBefore(rgWrap, holidayToggle.nextSibling);
 
+  const osOpt = document.createElement("option");
+  osOpt.value = "os";
+  osOpt.textContent = "Оси (свободная сборка)";
+  rubricSelect.appendChild(osOpt);
+
+  const axesBox = document.createElement("div");
+  axesBox.style.cssText = "display:none;margin:10px 0 12px;";
+  const mkAxesSel = (labelText, key, opts) => {
+    const wrap = document.createElement("label");
+    wrap.style.cssText = "display:flex;align-items:center;gap:8px;color:#999;font-size:12px;margin-bottom:6px;";
+    const lb = document.createElement("span");
+    lb.textContent = labelText;
+    const sel = document.createElement("select");
+    sel.style.cssText = "padding:6px;font-size:13px;color:#333;";
+    opts.forEach(pair => {
+      const o = document.createElement("option");
+      o.value = pair[0];
+      o.textContent = pair[1];
+      sel.appendChild(o);
+    });
+    sel.value = currentData.axes[key];
+    sel.addEventListener("change", () => {
+      currentData.axes[key] = sel.value;
+      initContextBar();
+    });
+    wrap.appendChild(lb);
+    wrap.appendChild(sel);
+    axesBox.appendChild(wrap);
+  };
+  mkAxesSel("Масштаб:", "scale", [["city", "Город (кино)"], ["daily", "Быт"]]);
+  mkAxesSel("Напряжение:", "tension", [["laugh", "Смех"], ["aww", "Милота"], ["suspense", "Саспенс"]]);
+  mkAxesSel("Двигатель:", "motor", [["auto", "Решит модель"], ["question", "ЗАГАДКА"], ["method", "НЕСОРОВЕРМЕННЫЙ МЕТОД"], ["pull", "ЗАТЯГИВАНИЕ"], ["expedition", "НАВЯЗАННАЯ ЭКСПЕДИЦИЯ"], ["simplify", "ЛОЖНОЕ УПРОЩЕНИЕ"], ["reflex", "ПРОВЕРКА ПО РЕФЛЕКСУ"], ["order", "ПОРЯДОК СВОИМИ РУКАМИ"], ["rival", "СОПЕРНИК"], ["chase", "ПОГОНЯ"], ["rescue", "СПАСЕНИЕ"], ["neighbor", "СОСЕД СО СВОЕЙ ЖИЗНЬЮ"]]);
+  rubricSelect.parentNode.insertBefore(axesBox, rubricSelect.nextSibling);
+  const axesVisibility = () => { axesBox.style.display = rubricSelect.value === "os" ? "block" : "none"; };
+  rubricSelect.addEventListener("change", axesVisibility);
+  axesVisibility();
+
   if (subscribersBox) {
     subscribersBox.style.display = rubricSelect.value === "Подписчики" ? "block" : "none";
     rubricSelect.addEventListener("change", () => {
@@ -933,7 +973,7 @@ nextBtn.addEventListener("click", () => {
   const timeRu = TIME_RU[currentData.timeOfDay] || "";
   const placeRu = (placeFind(currentData.place) || {}).ru || "";
   displayRubric.textContent =
-    [currentData.rubric, currentData.timeOfDay !== "any" ? timeRu : "", currentData.place !== "any" ? placeRu : ""].filter(Boolean).join(" · ")
+    [(currentData.rubric === "os" ? "Оси: " + (currentData.axes.scale === "daily" ? "быт" : "город") + " · " + (currentData.axes.tension === "aww" ? "милота" : currentData.axes.tension === "suspense" ? "саспенс" : "смех") : currentData.rubric), currentData.timeOfDay !== "any" ? timeRu : "", currentData.place !== "any" ? placeRu : ""].filter(Boolean).join(" · ")
     + (currentData.rubric === "Подписчики" ? " · " + currentData.subscribers + " подписчик(ов)" : "");
   initContextBar();
 
@@ -948,17 +988,70 @@ backBtn.addEventListener("click", () => {
   initContextBar();
 });
 
+// ---------- Оси (свободная сборка) ----------
+function osFormulaRu() {
+  const a = currentData.axes || (currentData.axes = { scale: "city", tension: "laugh", motor: "auto" });
+  const scale = a.scale === "daily"
+    ? "МАСШТАБ: БЫТ — малый мир: вещи, привычки, микрособытия; объекты по масштабу не больше кота."
+    : "МАСШТАБ: ГОРОД (КИНО) — событие значимо для мира и по масштабу не меньше кота, а лучше больше него; проверка: «если это постер фильма — его пойдут смотреть?» Пуговицы, пятна, оградки — уровень быта, не сюда.";
+  const tension = a.tension === "aww"
+    ? "НАПРЯЖЕНИЕ: МИЛОТА — цель тёплый «ааа»-эффект, ярко выраженный; смех не обязателен."
+    : a.tension === "suspense"
+    ? "НАПРЯЖЕНИЕ: САСПЕНС — тревога ожидания («что сейчас случится?»); зритель напряжён раньше кота; исход всегда безобидный; жуть показывается, но не осуществляется."
+    : "НАПРЯЖЕНИЕ: СМЕХ — комедия; смех живёт в разнице знания, несоразмерности или событиях мира.";
+  const motors = { question: "ЗАГАДКА", method: "НЕСОРОВЕРМЕННЫЙ МЕТОД", pull: "ЗАТЯГИВАНИЕ", expedition: "НАВЯЗАННАЯ ЭКСПЕДИЦИЯ", simplify: "ЛОЖНОЕ УПРОЩЕНИЕ", reflex: "ПРОВЕРКА ПО РЕФЛЕКСУ", order: "ПОРЯДОК СВОИМИ РУКАМИ", rival: "СОПЕРНИК", chase: "ПОГОНЯ", rescue: "СПАСЕНИЕ", neighbor: "СОСЕД СО СВОЕЙ ЖИЗНЬЮ" };
+  const motor = a.motor === "auto"
+    ? "ДВИГАТЕЛЬ: решает модель — разнообразие обязательно, не более 2 идей на одном двигателе."
+    : "ДВИГАТЕЛЬ: задан — " + (motors[a.motor] || a.motor) + "; все идеи на этом двигателе, вариации между собой обязательны.";
+  return [scale, tension, motor].join("\n");
+}
+
+function rubricCtx(r) {
+  if (r === "os") {
+    const a = currentData.axes || (currentData.axes = { scale: "city", tension: "laugh", motor: "auto" });
+    const aww = a.tension === "aww";
+    const susp = a.tension === "suspense";
+    return {
+      label: "Оси: " + (a.scale === "daily" ? "быт" : "город") + " · " + (aww ? "милота" : susp ? "саспенс" : "смех"),
+      formula: "СБОРКА ПО ОСЯМ:\n" + osFormulaRu(),
+      engine: "двигатель по оси (см. формулу осей)",
+      negative: "",
+      pseudo: [
+        "пик без объяснимой физики («случилось так»)",
+        "событие с масштабом меньше кота при масштабе «город»",
+        "конфликт, который читается только с подписью"
+      ],
+      system: {
+        carrier: aww ? "милое действие или состояние кота" : susp ? "источник тревоги — видимость" : "объект, действие или поза, несущие панч",
+        punch: aww ? "состояние" : susp ? "событие → снятие тревоги (безобидный исход)" : "событие или вердикт",
+        second: aww ? "тёплый «ааа»-эффект" : susp ? "жуть видимости → безобидная физика" : "смешон способ, которым кот держит себя в ситуации",
+        riskM: "не повторять визуальный пик; пик обязан быть объяснимой физикой"
+      }
+    };
+  }
+  const rb = Object.assign({}, RUBRICS[r] || {});
+  rb.label = r;
+  rb.system = RUBRIC_SYSTEM[r] || null;
+  return rb;
+}
+
+function testKind() {
+  if (currentData.rubric === "Дневниковые зарисовки") return "aww";
+  if (currentData.rubric === "os") return (currentData.axes || {}).tension || "laugh";
+  return "laugh";
+}
+
 // ---------- Idea system ----------
 function buildMotorPrompt() {
   const r = currentData.rubric;
   const season = seasonOf(new Date().getMonth() + 1);
   const seasonText = seasonGuide[season];
-  const rubric = RUBRICS[r];
-  const sys = RUBRIC_SYSTEM[r] ? [
-    "- НОСИТЕЛЬ ПАНЧА: " + RUBRIC_SYSTEM[r].carrier,
-    "- ТИП ПАНЧА: " + RUBRIC_SYSTEM[r].punch,
-    "- ВТОРОЙ СЛОЙ СМЕХА: " + RUBRIC_SYSTEM[r].second,
-    "- РИСК МОТОРА РУБРИКИ (не повторяй): " + RUBRIC_SYSTEM[r].riskM
+  const rubric = rubricCtx(r);
+  const sys = rubric.system ? [
+    "- НОСИТЕЛЬ ПАНЧА: " + rubric.system.carrier,
+    "- ТИП ПАНЧА: " + rubric.system.punch,
+    "- ВТОРОЙ СЛОЙ: " + rubric.system.second,
+    "- РИСК МОТОРА (не повторяй): " + rubric.system.riskM
   ].join("\n") : "";
   const placeRu = currentData.place !== "any" ? ((placeFind(currentData.place) || {}).ru || currentData.place) : "";
   const placeDesc = currentData.place !== "any" ? placeDescription(currentData.place) : "";
@@ -967,13 +1060,21 @@ function buildMotorPrompt() {
     : currentData.register === "comic"
     ? "РЕГИСТР ГЕРОЯ: КОМИК — смешон сам кот несоразмерностью: чрезмерный метод, преждевременная уверенность, самообман, парадокс храбрости (не трус, но осторожен)."
     : "РЕГИСТР ГЕРОЯ: РЕШИ САМ по замыслу, времени суток и почве — ГЕРОЙ (кот компетентен, ставки настоящие; смешон мир и обстоятельства: соперник, погоня, саспенс, непредвиденное) или КОМИК (смешон сам кот несоразмерностью: чрезмерный метод, преждевременная уверенность, самообман, торжественная поза над мелочью). Торжественная поза и официальный вердикт над мелочью — приём КОМИКА, в регистре героя он запрещён. Оба легальны; милота — подтекст даже в серьёзном посте.";
-  const testBlock = r === "Дневниковые зарисовки"
+  const tk = testKind();
+  const testBlock = tk === "aww"
     ? `ТЕСТ ОТБОРА ДЛЯ ДНЕВНИКОВЫХ (милота, а не смех):
 - есть узнаваемая эмоция или рутина кота
 - есть милое действие в норме кота — не «кот мил, потому что кот»
 - есть микроповорот: состояние перевернулось или проявилось иначе; если поворота нет — само состояние и есть панч
 - ясно, что видит зритель и что видит кот
 - тёплый «ааа»-эффект читается без подписи
+Шкала: 5/5 — сильная; 4/5 — рабочая; 3 и ниже — не выдавай.`
+    : tk === "suspense" ? `ТЕСТ ОТБОРА ДЛЯ САСПЕНСА:
+- тревога настоящая: зритель напряжён — «что сейчас случится?»
+- зритель опережает кота или разделение знания ясно
+- страшное — видимость, исход всегда безобидный
+- развязка объяснима физикой, а не «случилась»
+- есть завершение
 Шкала: 5/5 — сильная; 4/5 — рабочая; 3 и ниже — не выдавай.`
     : `ТЕСТ ОТБОРА (каждая из 5 идей обязана его пройти):
 - конфликт считывается без подписи за 3 секунды
@@ -1003,7 +1104,7 @@ ${CATON_PROFILE}
 
 ${registerBlock}
 
-РУБРИКА: ${r}
+РУБРИКА: ${rubric.label}
 ФОРМУЛА РУБРИКИ: ${rubric.formula}
 КОМЕДИЙНЫЙ ДВИГАТЕЛЬ РУБРИКИ: ${rubric.engine}
 ЗАПРЕЩЕНО: ${rubric.negative}
@@ -1127,18 +1228,25 @@ ${memorySummary}
 function buildPackIdeasPrompt(motors) {
   const r = currentData.rubric;
   const season = seasonOf(new Date().getMonth() + 1);
-  const rubric = RUBRICS[r];
+  const rubric = rubricCtx(r);
   const registerPackBlock = currentData.register === "hero"
     ? "РЕГИСТР ГЕРОЯ: держи кота ГЕРОЕМ — компетентным и отважным, всё всерьёз; смешон мир и обстоятельства, а не кот; торжественная поза и официальный вердикт над мелочью запрещены."
     : currentData.register === "comic"
     ? "РЕГИСТР ГЕРОЯ: держи кота КОМИКОМ — смешна его несоразмерность: чрезмерный метод, преждевременная уверенность, самообман, торжественная поза над мелочью."
     : "РЕГИСТР ГЕРОЯ: как в моторах — сохраняй выбранный там регистр; торжественная поза и официальный вердикт над мелочью — только в КОМИКЕ.";
-  const sysTest = (r === "Дневниковые зарисовки" ? [
+  const tk2 = testKind();
+  const sysTest = (tk2 === "aww" ? [
     "- есть узнаваемая эмоция или рутина кота",
     "- есть милое действие в норме кота — не «кот мил, потому что кот»",
     "- есть микроповорот: состояние перевернулось или проявилось иначе; если поворота нет — само состояние и есть панч",
     "- ясно, что видит зритель и что видит кот",
     "- тёплый «ааа»-эффект читается без подписи"
+  ] : tk2 === "suspense" ? [
+    "- тревога настоящая: зритель напряжён — «что сейчас случится?»",
+    "- зритель опережает кота или разделение знания ясно",
+    "- страшное — видимость, исход всегда безобидный",
+    "- развязка объяснима физикой, а не «случилась»",
+    "- есть завершение"
   ] : [
     "- конфликт считывается без подписи за 3 секунды",
     "- в кадре один главный носитель панча",
@@ -1157,7 +1265,7 @@ function buildPackIdeasPrompt(motors) {
   return `Ты — редактор и упаковщик идей CATON.
 
 Твоя задача: из 12 комедийных моторов выбрать 5 лучших и превратить их в ГОТОВЫЕ ИДЕИ для поста.
-Рубрика: ${r}
+Рубрика: ${rubric.label}
 Формула рубрики: ${rubric.formula}
 Комедийный двигатель рубрики: ${rubric.engine}
 Запрещено: ${rubric.negative}
@@ -1183,7 +1291,7 @@ ${holidayEnabled ? holidayBlockRu() : ""}
 ${r === "Дневниковые зарисовки" ? "- исключение для этой рубрики: идея может быть застывшим состоянием без сюжета" : "- идея на каркасе ЗАГАДКА содержит коротко все три слоя: странность, путь, разгадку"}
 - ТЕСТ ОТБОРА (каждая идея обязана пройти все пункты):
 ${sysTest}
-- провал в ${r === "Дневниковые зарисовки" ? "пункте 1 или 5" : "пункте 1 (конфликт за 3 секунды) или 6 (принадлежность мотору рубрики)"} — замени идею без жалости
+- провал в ${tk2 === "aww" || tk2 === "suspense" ? "пункте 1 или 5" : "пункте 1 (конфликт за 3 секунды) или 6 (принадлежность мотору рубрики)"} — замени идею без жалости
 - идея должна быть видимой: смешное читается глазами
 - идея = одно предложение до 24 слов
 - у каждой идеи есть заголовок 2–4 слова
@@ -1233,12 +1341,12 @@ ${motorsText}
 
 function buildIdeaRepairPrompt(badIdeas) {
   const r = currentData.rubric;
-  const rubric = RUBRICS[r];
+  const rubric = rubricCtx(r);
   const list = badIdeas.map((x, i) => `${i + 1}. ${x.title ? x.title + " | " : ""}${x.text}\nпаспорт: ${JSON.stringify(x.passport || {})}`).join("\n\n");
 
   return `Ты — жёсткий редактор идей CATON.
 
-Рубрика: ${r}
+Рубрика: ${rubric.label}
 Формула: ${rubric.formula}
 Двигатель: ${rubric.engine}
 Формат: ${currentData.panels === "1" ? "1 панель" : "4 панели"}
@@ -1507,7 +1615,7 @@ function getLayoutEn() {
 function buildStoryboardPrompt() {
   const singlePanel = currentData.panels === "1";
   const r = currentData.rubric;
-  const rubric = RUBRICS[r];
+  const rubric = rubricCtx(r);
   const season = seasonOf(new Date().getMonth() + 1);
   const placeRu = currentData.place !== "any" ? ((placeFind(currentData.place) || {}).ru || currentData.place) : "";
   const placeDesc = currentData.place !== "any" ? placeDescription(currentData.place) : "";
@@ -1534,7 +1642,7 @@ ${LAYOUT_LIBRARY.map(x => "- " + x.ru).join("\n")}`;
 - кот серьёзен внутри ситуации
 - смешное рождается из действия и устройства сцены, а не из кривляния
 
-РУБРИКА: ${r}
+РУБРИКА: ${rubric.label}
 ФОРМУЛА: ${rubric.formula}
 ДВИГАТЕЛЬ: ${rubric.engine}
 
@@ -2424,7 +2532,7 @@ generateComicBtn.addEventListener("click", async () => {
 // ---------- History prompt ----------
 function buildStoryPrompt(userVision) {
   const r = currentData.rubric;
-  const rubricPrompt = RUBRICS[r]?.formula || "";
+  const rubricPrompt = rubricCtx(r).formula;
   const storyboardText = currentStoryboard.map((f, i) => {
     const extras = [f.place, f.mood].filter(Boolean).join(", ");
     return `Кадр ${i + 1}: ${f.action}${extras ? ` (${extras})` : ""}`;
@@ -2454,7 +2562,7 @@ ${currentIdeaTitle ? currentIdeaTitle + " — " : ""}${currentIdea}
 - финал: ${pp.ending_mode || ""}
 
 ${visionText}
-РУБРИКА: ${r}
+РУБРИКА: ${rubricCtx(r).label}
 ФОРМУЛА: ${rubricPrompt}
 
 ПРАВИЛА МИРА:
