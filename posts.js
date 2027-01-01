@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.1.5";
+const WIZARD_VERSION = "2.1.6";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "", label: "Дипсик (по умолчанию)" },
@@ -83,13 +83,14 @@ function updateContextBar() {
   contextBarEl.textContent = parts.join(" · ");
 }
 function initContextBar() {
-  if (contextBarEl) return;
-  contextBarEl = document.createElement("div");
-  contextBarEl.style.cssText = "margin:8px 0;padding:8px 12px;border:1px solid #ddd;border-radius:8px;background:#f7f7f7;font-size:12px;color:#444;";
-  const anchor = step1.parentElement || document.body;
-  anchor.insertBefore(contextBarEl, step1);
-  const ms = document.getElementById("modelSelect");
-  if (ms) ms.addEventListener("change", updateContextBar);
+  if (!contextBarEl) {
+    contextBarEl = document.createElement("div");
+    contextBarEl.style.cssText = "margin:8px 0;padding:8px 12px;border:1px solid #ddd;border-radius:8px;background:#f7f7f7;font-size:12px;color:#444;";
+    const anchor = step1.parentElement || document.body;
+    anchor.insertBefore(contextBarEl, step1);
+    const ms = document.getElementById("modelSelect");
+    if (ms) ms.addEventListener("change", updateContextBar);
+  }
   updateContextBar();
 }
 
@@ -891,7 +892,7 @@ ${rubric.pseudo.map(x => "- " + x).join("\n")}
 - время суток: ${currentData.timeOfDay === "any" ? "не зафиксировано" : TIME_RU[currentData.timeOfDay]}
 - место: ${currentData.place === "any" ? "не зафиксировано" : placeRu}
 - ОБЯЗАТЕЛЬНО — мотивы обязаны существовать в заданных условиях, иначе идея бракованная:
-- время суток: если задана ночь — свет в сцене только искусственный или лунный (фонари, окна, светящиеся вывески, гирлянды); тени, отражения, тишина — ночные атрибуты; дневной свет в ночной идее запрещён. Если задан день — темнота и фонарь как единственный источник света запрещены. Если время «не зафиксировано» — выбери одно значение и держи его во всех кадрах идеи.
+- время суток: если задана ночь — свет в сцене только искусственный или лунный (фонари, окна, светящиеся вывески, гирлянды); тени, отражения, тишина — ночные атрибуты; дневной свет в ночной идее запрещён. Если задан день — темнота и фонарь как единственный источник света запрещены. Если время «не зафиксировано» — выбери одно значение и держи его во всех кадрах идеи. Если время суток задано — минимум 3 из 5 идей должны строить гэг на мотивах этого времени суток (для ночи: свет фонарей и окон, тени, отражения); объект-фонарь без света в гэге не считается.
 - сезон: мотив обязан физически существовать в текущем сезоне. В зимнем сезоне открытая вода замёрзла: ручьи с рябью, лужи с отражениями, дождь, роса, летающие насекомые — запрещены; лёд, сугробы, иней, пар изо рта — легальны. Проверяй физику каждого мотива по сезону, а не по привычке.
 - место: мотив обязан согласовываться с местом; не переноси сцену туда, чего на этом месте не бывает.
 - праздник: если праздничный период активен — учитывай его по правилам блока праздника ниже.
@@ -1995,7 +1996,21 @@ generateComicBtn.addEventListener("click", async () => {
   };
 
   let selected = false;
-  const renderVariant = (k, src) => {
+  function extractNbText(data) {
+    try {
+      const c = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
+      let txt = "";
+      if (typeof c === "string") txt = c;
+      else if (Array.isArray(c)) txt = c.filter(p => p && p.type === "text" && p.text).map(p => p.text).join("\n");
+      txt = (txt || "")
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+        .replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+\/=]+/g, "[image]")
+        .trim();
+      return txt.slice(0, 1500);
+    } catch (e) { return ""; }
+  }
+
+  const renderVariant = (k, src, note) => {
     const wrap = document.createElement("div");
     wrap.style.cssText = "margin-bottom:16px;";
     if (count > 1) {
@@ -2018,6 +2033,12 @@ generateComicBtn.addEventListener("click", async () => {
     };
     img.addEventListener("click", select);
     if (k === 1 || !selected) select();
+    if (note) {
+      const nb = document.createElement("div");
+      nb.style.cssText = "font-size:11px;color:#888;margin-top:4px;white-space:pre-wrap;max-height:120px;overflow:auto;background:#fafafa;border-radius:6px;padding:6px;";
+      nb.textContent = "NB-пересказ: " + note;
+      wrap.appendChild(nb);
+    }
     wrap.appendChild(img);
     comicResult.appendChild(wrap);
     historyVisionLabel.style.display = "block";
@@ -2036,14 +2057,20 @@ generateComicBtn.addEventListener("click", async () => {
   });
   // NB (google/): идёт через images-эндпоинт — chat-путь не передаёт референсы в Gemini.
   // googleCall (chat-ветка) сохранена как запасная и не вызывается.
-  const googleImageBody = () => ({
-    model,
-    prompt: body.prompt,
-    n: 1,
-    resolution: "2K",
-    aspect_ratio: "3:4",
-    input_references: body.input_references.map(r => ({ url: r.image_url }))
-  });
+  const NB_STYLE_RULES = "\n\nSTYLE RULES (must follow): cute storybook webcomic style, chibi proportions (large head, short paws), soft cel shading, thin dark-grey outlines, no hard black contour lines, soft gradients, simplified soft textures — fur as soft patches, snow with light grain. Cold winter palette with a warm orange accent on the cat. Storybook light; shadows must be clearly visible on snow and ground. NO glossy plastic rendering. Follow the style reference image strictly.";
+  const googleImageBody = () => {
+    const refs = body.input_references;
+    // STYLE_REF — последний в списке; для NB ставим его первым: стиль получает приоритет
+    const ordered = refs.length ? [refs[refs.length - 1], ...refs.slice(0, -1)] : refs;
+    return {
+      model,
+      prompt: body.prompt + NB_STYLE_RULES,
+      n: 1,
+      resolution: "2K",
+      aspect_ratio: "3:4",
+      input_references: ordered.map(r => ({ url: r.image_url }))
+    };
+  };
   const jobs = [];
   for (let k = 1; k <= count; k++) {
     jobs.push(
@@ -2056,8 +2083,9 @@ generateComicBtn.addEventListener("click", async () => {
               try { src = new URL(CONFIG.WORKER_URL).origin + src; } catch (e) {}
             }
           }
+          const nbText = isGoogle ? extractNbText(data) : "";
           if (!src) throw new Error("модель не вернула картинку. Сырой ответ: " + dataSnippet(data));
-          renderVariant(k, src);
+          renderVariant(k, src, nbText);
         })
         .catch(e => {
           comicError.textContent = (comicError.textContent ? comicError.textContent + " | " : "") + `Вариант ${k}: ` + e.message;
