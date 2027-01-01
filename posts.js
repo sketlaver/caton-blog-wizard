@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.1.6";
+const WIZARD_VERSION = "2.1.8";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "", label: "Дипсик (по умолчанию)" },
@@ -2058,23 +2058,73 @@ generateComicBtn.addEventListener("click", async () => {
   // NB (google/): идёт через images-эндпоинт — chat-путь не передаёт референсы в Gemini.
   // googleCall (chat-ветка) сохранена как запасная и не вызывается.
   const NB_STYLE_RULES = "\n\nSTYLE RULES (must follow): cute storybook webcomic style, chibi proportions (large head, short paws), soft cel shading, thin dark-grey outlines, no hard black contour lines, soft gradients, simplified soft textures — fur as soft patches, snow with light grain. Cold winter palette with a warm orange accent on the cat. Storybook light; shadows must be clearly visible on snow and ground. NO glossy plastic rendering. Follow the style reference image strictly.";
-  const googleImageBody = () => {
+
+  // Загрузка референса и «вшивание» в запрос как data URI (Vertex не тянет внешние URL).
+  // При превышении maxBytes — сжатие через canvas: пропорции сохраняются, качество 0.85.
+  async function refToDataUri(url, maxBytes) {
+    try {
+      const resp = await fetch(url, { mode: "cors" });
+      if (!resp.ok) return null;
+      const blob = await resp.blob();
+      if (!/^image\//.test(blob.type)) return null;
+      const bmp = await new Promise((res, rej) => {
+        const img = new Image();
+        img.onload = () => res(img);
+        img.onerror = () => rej(new Error("референс не открылся"));
+        img.src = URL.createObjectURL(blob);
+      });
+      let w = bmp.naturalWidth || bmp.width, h = bmp.naturalHeight || bmp.height;
+      let canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(bmp, 0, 0, w, h);
+      let uri = canvas.toDataURL("image/jpeg", 0.92);
+      if (uri.length > maxBytes) {
+        const scale = Math.min(1, Math.sqrt(maxBytes / uri.length) * 0.9);
+        w = Math.max(64, Math.round(w * scale));
+        h = Math.max(64, Math.round(h * scale));
+        const c2 = document.createElement("canvas");
+        c2.width = w; c2.height = h;
+        c2.getContext("2d").drawImage(bmp, 0, 0, w, h);
+        uri = c2.toDataURL("image/jpeg", 0.85);
+      }
+      return uri;
+    } catch (e) { return null; }
+  }
+
+  const NB_LAYOUT_RULES = "\n\nLAYOUT RULES (must follow): the image must contain EXACTLY the number of panels described above, arranged as a 2x2 grid: panel 1 top-left, panel 2 top-right, panel 3 bottom-left, panel 4 bottom-right. Clean straight panel borders and even white gutters between panels. Each panel shows ONLY its own scene in its own full rectangular area. NEVER overlap or squeeze panel 4 into the corner of panel 3. No panel bleeds into another. Do not add extra panels. If only one panel is described: a single full-bleed image, no frames, no borders.";
+
+  // NB-тело: референсы как data URI, порядок: стиль → кот → шапка → места (по остатку бюджета)
+  const REF_BUDGET = 2600000;
+  const googleImageBody = async () => {
     const refs = body.input_references;
-    // STYLE_REF — последний в списке; для NB ставим его первым: стиль получает приоритет
-    const ordered = refs.length ? [refs[refs.length - 1], ...refs.slice(0, -1)] : refs;
+    const ordered = refs.length ? [refs[refs.length - 1], ...refs.slice(0, -1)] : [];
+    let budget = REF_BUDGET;
+    const payload = [];
+    for (let i = 0; i < ordered.length; i++) {
+      const maxB = i < 2 ? 1000000 : budget;
+      const uri = await refToDataUri(ordered[i].image_url, maxB);
+      if (uri && (i < 2 || uri.length <= budget)) {
+        payload.push({ url: uri });
+        budget -= uri.length;
+      } else if (i < 2) {
+        payload.push({ url: ordered[i].image_url }); // запасной путь: стиль/кот хотя бы ссылками
+      } else {
+        break; // бюджет референсов исчерпан
+      }
+    }
     return {
       model,
-      prompt: body.prompt + NB_STYLE_RULES,
+      prompt: body.prompt + NB_STYLE_RULES + NB_LAYOUT_RULES,
       n: 1,
       resolution: "2K",
       aspect_ratio: "3:4",
-      input_references: ordered.map(r => ({ url: r.image_url }))
+      input_references: payload
     };
   };
   const jobs = [];
   for (let k = 1; k <= count; k++) {
     jobs.push(
-      Promise.resolve(isGoogle ? zvenoFetch("images", googleImageBody()) : zvenoFetch("images", body))
+      Promise.resolve(isGoogle ? googleImageBody().then(b => zvenoFetch("images", b)) : zvenoFetch("images", body))
         .then(data => {
           let src = extractImageSrc(data);
           if (src && !src.startsWith("data:")) {
