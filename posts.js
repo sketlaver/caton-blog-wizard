@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.1.4";
+const WIZARD_VERSION = "2.1.5";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "", label: "Дипсик (по умолчанию)" },
@@ -61,6 +61,37 @@ const approveStoryboardBtn = document.getElementById("approveStoryboardBtn");
 const generateComicBtn = document.getElementById("generateComicBtn");
 const comicResult = document.getElementById("comicResult");
 const backToIdeasBtn = document.getElementById("backToIdeasBtn");
+
+// ---------- Context bar ----------
+let contextBarEl = null;
+function updateContextBar() {
+  if (!contextBarEl) return;
+  const timeRu = TIME_RU[currentData.timeOfDay] || "";
+  const placeRu = (placeFind(currentData.place) || {}).ru || "";
+  const ms = document.getElementById("modelSelect");
+  const modelLabel = ms && ms.selectedIndex >= 0 && ms.options[ms.selectedIndex] ? ms.options[ms.selectedIndex].text : "";
+  const parts = [
+    "CATON v" + WIZARD_VERSION,
+    "Рубрика: " + (currentData.rubric || "не выбрана"),
+    "Время: " + (currentData.timeOfDay === "any" ? "любое" : timeRu),
+    "Место: " + (currentData.place === "any" ? "любое" : placeRu),
+    "Кадры: " + (currentData.panels === "1" ? "1" : "4")
+  ];
+  if (currentData.rubric === "Подписчики") parts.push(currentData.subscribers + " подписчик(ов)");
+  parts.push(holidayEnabled ? (holidayActive() ? "Праздник: активен" : "Праздник: вне сезона") : "Праздник: выключен");
+  if (modelLabel) parts.push("Художник: " + modelLabel);
+  contextBarEl.textContent = parts.join(" · ");
+}
+function initContextBar() {
+  if (contextBarEl) return;
+  contextBarEl = document.createElement("div");
+  contextBarEl.style.cssText = "margin:8px 0;padding:8px 12px;border:1px solid #ddd;border-radius:8px;background:#f7f7f7;font-size:12px;color:#444;";
+  const anchor = step1.parentElement || document.body;
+  anchor.insertBefore(contextBarEl, step1);
+  const ms = document.getElementById("modelSelect");
+  if (ms) ms.addEventListener("change", updateContextBar);
+  updateContextBar();
+}
 
 // ---------- State ----------
 let currentData = {
@@ -803,6 +834,7 @@ nextBtn.addEventListener("click", () => {
   displayRubric.textContent =
     [currentData.rubric, currentData.timeOfDay !== "any" ? timeRu : "", currentData.place !== "any" ? placeRu : ""].filter(Boolean).join(" · ")
     + (currentData.rubric === "Подписчики" ? " · " + currentData.subscribers + " подписчик(ов)" : "");
+  initContextBar();
 
   step1.style.display = "none";
   step2.style.display = "block";
@@ -812,6 +844,7 @@ nextBtn.addEventListener("click", () => {
 backBtn.addEventListener("click", () => {
   step2.style.display = "none";
   step1.style.display = "block";
+  initContextBar();
 });
 
 // ---------- Idea system ----------
@@ -857,6 +890,11 @@ ${rubric.pseudo.map(x => "- " + x).join("\n")}
 - сезон: ${season} (${seasonText})
 - время суток: ${currentData.timeOfDay === "any" ? "не зафиксировано" : TIME_RU[currentData.timeOfDay]}
 - место: ${currentData.place === "any" ? "не зафиксировано" : placeRu}
+- ОБЯЗАТЕЛЬНО — мотивы обязаны существовать в заданных условиях, иначе идея бракованная:
+- время суток: если задана ночь — свет в сцене только искусственный или лунный (фонари, окна, светящиеся вывески, гирлянды); тени, отражения, тишина — ночные атрибуты; дневной свет в ночной идее запрещён. Если задан день — темнота и фонарь как единственный источник света запрещены. Если время «не зафиксировано» — выбери одно значение и держи его во всех кадрах идеи.
+- сезон: мотив обязан физически существовать в текущем сезоне. В зимнем сезоне открытая вода замёрзла: ручьи с рябью, лужи с отражениями, дождь, роса, летающие насекомые — запрещены; лёд, сугробы, иней, пар изо рта — легальны. Проверяй физику каждого мотива по сезону, а не по привычке.
+- место: мотив обязан согласовываться с местом; не переноси сцену туда, чего на этом месте не бывает.
+- праздник: если праздничный период активен — учитывай его по правилам блока праздника ниже.
 ${placeDesc ? `- описание места:
 ${placeDesc}
 ` : ""}
@@ -1234,6 +1272,7 @@ function renderIdeas() {
 }
 
 toStoryboardBtn.addEventListener("click", () => {
+  initContextBar();
   const custom = customIdea.value.trim();
   if (custom) {
     currentIdea = custom;
@@ -1266,6 +1305,7 @@ toStoryboardBtn.addEventListener("click", () => {
 backToIdeasBtn.addEventListener("click", () => {
   step3.style.display = "none";
   step2.style.display = "block";
+  initContextBar();
 });
 
 const LAYOUT_LIBRARY = [
@@ -1617,6 +1657,7 @@ function renderStoryboard() {
 }
 
 approveStoryboardBtn.addEventListener("click", () => {
+  initContextBar();
   approveStoryboardBtn.style.display = "none";
   generateComicBtn.style.display = "block";
   document.getElementById("modelSelect").style.display = "block";
@@ -1993,10 +2034,20 @@ generateComicBtn.addEventListener("click", async () => {
     ]}],
     modalities: ["image", "text"]
   });
+  // NB (google/): идёт через images-эндпоинт — chat-путь не передаёт референсы в Gemini.
+  // googleCall (chat-ветка) сохранена как запасная и не вызывается.
+  const googleImageBody = () => ({
+    model,
+    prompt: body.prompt,
+    n: 1,
+    resolution: "2K",
+    aspect_ratio: "3:4",
+    input_references: body.input_references.map(r => ({ url: r.image_url }))
+  });
   const jobs = [];
   for (let k = 1; k <= count; k++) {
     jobs.push(
-      Promise.resolve(isGoogle ? googleCall() : zvenoFetch("images", body))
+      Promise.resolve(isGoogle ? zvenoFetch("images", googleImageBody()) : zvenoFetch("images", body))
         .then(data => {
           let src = extractImageSrc(data);
           if (src && !src.startsWith("data:")) {
@@ -2197,3 +2248,6 @@ async function generateHistory() {
     historyRefreshBtn.disabled = false;
   }
 }
+
+// Контекстный бар — создаётся при загрузке визарда
+initContextBar();
