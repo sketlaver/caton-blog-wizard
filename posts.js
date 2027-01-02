@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.2.4";
+const WIZARD_VERSION = "2.2.5";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "openai/gpt-6-luna", label: "GPT-6 Luna (по умолчанию — дешёвая)" },
@@ -1738,12 +1738,12 @@ ${r === "Подписчики" ? `- подписчики: ${currentData.subscrib
 - финал сцены имеет форму события, фиксации состояния или вердикта; «просто набор милых деталей» не принимается
 ${holidayEnabled && holidayActive() ? "- праздничный период активен: на коте новогодняя шапка во ВСЕХ кадрах (канон владельца); праздничный декор — естественный фон или помеха, не навязанная тема" : ""}
 
-- СПЕЦ-ЭФФЕКТЫ (язык комиксов): в кадрах помехи и пика — видимый след помехи и звуковая надпись: маленькая, аккуратная, НА РУССКОМ ЯЗЫКЕ, в кавычках. ЗВУК — ТОЛЬКО ИЗ ЗАКРЫТОГО СЛОВАРЯ: БАМ, БУМ, ШМЯХ, ШУХ, ТРЕСЬ, ХРУСЬ, ПШШ, ВЖЖ, ФШШ, ДЗЫНЬ, КАП, ХЛЮП, ТУК-ТУК, ВЖУХ. Не придумывай новые звуки («ПЛЕСК», «СКРИП», «БАЦ» и прочие запрещены); если у события нет словарного звука — используй «—». Один звук на кадр; один и тот же звук не используй дважды в одной раскадровке — если такой звук уже прозвучал в другом кадре, подбери другой; впиши его в описание кадра вместе с тем, где он стоит и что нарисовано рядом. Реакции кота значками («?!», «Оо», «#$%@») — только в кадре пика; если кот должен сохранять серьёзное лицо (Миссии) — только «?». В кадре 4 (достоинство) — никаких надписей и эффектов: тишина после шума — пуант. Формулы эффектов: «Приключения» — линии ветра, «ВЖУХ», «ШУХ», снежные брызги; «Соседи» — «БАМ», «?!», летающие пёрышки; «Миссии» — «СКРИП» с полосами скольжения, «ХРУСТЬ» с трещинами, «?!» в пике; «Дневниковые зарисовки» — тихая сцена, без эффектов..
+- СПЕЦ-ЭФФЕКТЫ (язык комиксов): в кадрах помехи и пика — видимый след помехи и звуковая надпись: маленькая, аккуратная, НА РУССКОМ ЯЗЫКЕ, в кавычках. ЗВУК — ТОЛЬКО ИЗ ЗАКРЫТОГО СЛОВАРЯ: БАМ, БУМ, ШМЯХ, ШУХ, ТРЕСЬ, ХРУСЬ, ПШШ, ВЖЖ, ФШШ, ДЗЫНЬ, КАП, ХЛЮП, ТУК-ТУК, ВЖУХ. Не придумывай новые звуки («ПЛЕСК», «СКРИП», «БАЦ» и прочие запрещены); если у события нет словарного звука — НЕ ПИШИ про звук вовсе: ни строки «Звуковой эффект», ни «—» в тексте кадра; тишина кадра — это отсутствие надписи, а не строка в описании. Один звук на кадр; один и тот же звук не используй дважды в одной раскадровке — если такой звук уже прозвучал в другом кадре, подбери другой; звук впиши в описание кадра как естественную часть действия (например: «...рядом с упавшей веткой надпись «ШУХ»»), без служебной фразы «Звуковой эффект:». Реакции кота значками («?!», «Оо», «#$%@») — только в кадре пика; если кот должен сохранять серьёзное лицо (Миссии) — только «?». В кадре 4 (достоинство) — никаких надписей и эффектов: тишина после шума — пуант. Формулы эффектов: «Приключения» — линии ветра, «ВЖУХ», «ШУХ», снежные брызги; «Соседи» — «БАМ», «?!», летающие пёрышки; «Миссии» — «СКРИП» с полосами скольжения, «ХРУСТЬ» с трещинами, «?!» в пике; «Дневниковые зарисовки» — тихая сцена, без эффектов..
 
 ПРАВИЛА ДЛЯ ХУДОЖНИКА:
 - action должен быть физически рисуемым
 - place — коротко и по делу
-- mood — короткая физическая эмоция
+- mood — простая рисуемая эмоция кота одним словом или короткой фразой («тревожно», «сосредоточен», «удивлён», «обрадован»); без детальной анатомии лица; главное — эмоции различаются от кадра к кадру
 - избегай литературности
 - не добавляй людей
 - если в кадре есть другое животное, оно должно быть видно
@@ -1770,6 +1770,7 @@ ${!singlePanel ? layoutBlock + `
 - Другие животные — соседи, а не жильцы. Собака, белка, голубь живут в своих местах (двор, дерево, крыша), а не в доме кота. В доме кота — только кот.
 
 ЯЗЫК РАСКАДРОВКИ:
+- КАМЫШИНОЕ ПРАВИЛО: эти поля читает художник-ИИ — он видит только текст и рисует по нему; абстракции («решимость», «настороженность») для него пустой звук. Пиши только то, что можно нарисовать: позы, сигналы лица, положение тел.
 - ВСЕ поля кадров (action, place, mood, focus_subject) пиши ТОЛЬКО на русском языке — хозяин будет читать и редактировать их.
 - Единственное английское поле — scene.season_details (оно идёт художнику напрямую).
 - РЕЖИССУРА КАЖДОГО КАДРА: в описании кадра всегда ясно, что видит КАМЕРА и что видит КОТ; если они различаются — это главный момент кадра, подчеркни расхождение.
@@ -1786,7 +1787,7 @@ ${singlePanel
   "frame1": {
     "action": "...",
     "place": "...",
-    "mood": "...",
+    "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
     "time_of_day": "morning|day|evening|night",
     "shot_size": "...",
     "camera_angle": "...",
@@ -1801,7 +1802,7 @@ ${singlePanel
   "frame1": {
     "action": "...",
     "place": "...",
-    "mood": "...",
+    "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
     "time_of_day": "morning|day|evening|night",
     "shot_size": "...",
     "camera_angle": "...",
@@ -1811,7 +1812,7 @@ ${singlePanel
   "frame2": {
     "action": "...",
     "place": "...",
-    "mood": "...",
+    "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
     "time_of_day": "morning|day|evening|night",
     "shot_size": "...",
     "camera_angle": "...",
@@ -1821,7 +1822,7 @@ ${singlePanel
   "frame3": {
     "action": "...",
     "place": "...",
-    "mood": "...",
+    "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
     "time_of_day": "morning|day|evening|night",
     "shot_size": "...",
     "camera_angle": "...",
@@ -1831,7 +1832,7 @@ ${singlePanel
   "frame4": {
     "action": "...",
     "place": "...",
-    "mood": "...",
+    "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
     "time_of_day": "morning|day|evening|night",
     "shot_size": "...",
     "camera_angle": "...",
@@ -1981,7 +1982,7 @@ function renderStoryboard() {
     actLbl.style.cssText = "font-size:12px;color:#888;margin-bottom:4px;";
     actLbl.textContent = "Камера и действие:";
     const act = document.createElement("textarea");
-    act.rows = 4;
+    act.rows = 10;
     act.style.cssText = "width:100%;padding:8px;font-size:14px;line-height:1.45;resize:vertical;box-sizing:border-box;border:1px solid #ddd;border-radius:8px;";
     act.value = f.action || "";
     act.addEventListener("change", () => { f.action = act.value; });
@@ -2061,7 +2062,7 @@ approveStoryboardBtn.addEventListener("click", () => {
 
 // ---------- Translation ----------// ---------- Art prompt ----------
 function getCatReference() {
-  return `Orange tabby cat CATON: round head, large amber eyes, small black nose, prominent white whiskers, thin-framed glasses, dark blue hoodie. He always walks upright on two legs like a human; he may crouch or sit cat-style only when the scene requires it. Character: an unflappable intellectual, a gentleman betrayed by physics. His demeanor stays composed; his facial expression follows the storyboard.
+  return `Orange tabby cat CATON: round head, large amber eyes, small black nose, prominent white whiskers, thin-framed glasses, dark blue hoodie. He always walks upright on two legs like a human; he may crouch or sit cat-style only when the scene requires it. Character: an unflappable intellectual, a gentleman betrayed by physics. His demeanor stays composed. FACIAL EXPRESSION RULE: in every panel CATON's face matches its emotion line. Emotions MUST differ between panels and follow the story (focused, worried, startled, relieved); avoid the same neutral face everywhere.
 
 NEIGHBORS: the world is Zootopia-style. Mammal neighbors are anthropomorphic like CATON, upright on two legs, in simple everyday clothes. Birds are just birds. Fish are just fish. No humans anywhere.
 
