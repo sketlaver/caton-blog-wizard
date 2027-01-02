@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.2.3";
+const WIZARD_VERSION = "2.2.4";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "openai/gpt-6-luna", label: "GPT-6 Luna (по умолчанию — дешёвая)" },
@@ -1017,7 +1017,7 @@ function osFormulaRu() {
     ? "НАПРЯЖЕНИЕ: МИЛОТА — цель тёплый «ааа»-эффект, ярко выраженный; смех не обязателен."
     : a.tension === "suspense"
     ? "НАПРЯЖЕНИЕ: ТРЕВОГА (напряжение ожидания) — «что сейчас случится?»; зритель напряжён раньше кота; исход всегда безобидный; жуть показывается, но не осуществляется."
-    : "НАПРЯЖЕНИЕ: СМЕХ — комедия; смех живёт в разнице знания, несоразмерности или событиях мира.";
+    : "НАПРЯЖЕНИЕ: СМЕХ — комедия; смех живёт в разнице знания, несоразмерности или событиях мира; в каждой идее есть момент, смешной БЕЗ подписи: зритель видит то, чего не видят герой или звери, нелепость мира, несоразмерность; удачный итог без смешного момента не засчитывается.";
   const motors = { question: "ЗАГАДКА", method: "НЕСОРОВЕРМЕННЫЙ МЕТОД", pull: "ЗАТЯГИВАНИЕ", expedition: "НАВЯЗАННАЯ ЭКСПЕДИЦИЯ", simplify: "ЛОЖНОЕ УПРОЩЕНИЕ", reflex: "ПРОВЕРКА ПО РЕФЛЕКСУ", order: "ПОРЯДОК СВОИМИ РУКАМИ", rival: "СОПЕРНИК", chase: "ПОГОНЯ", rescue: "СПАСЕНИЕ", neighbor: "СОСЕД СО СВОЕЙ ЖИЗНЬЮ" };
   const motor = a.motor === "auto"
     ? "ДВИГАТЕЛЬ: решает модель — разнообразие обязательно, не более 2 идей на одном двигателе."
@@ -1171,11 +1171,13 @@ ${testBlock}
 - РАЗВЯЗКА: меняет мир, а не только радует глаз.
 Проверка: перескажи идею одним предложением «однажды кот…». Пустое поле, противоречие сезону или месту — идея отклоняется. Склейка двух несвязанных событий («ловил венок и спасал хорька») — отклонить: одна идея — одна цепочка причин.
 
+ТЕКСТ ИДЕИ — РАССКАЗ: поля заполни про себя, в тексте идеи их не перечисляй (без строк «КАК:», «ЦЕНА:», «КОГДА:» внутри текста); читается история, а не отчёт по форме.
+
 ДЕЙСТВИЕ, НЕ ФИКСАЦИЯ: в пиковой части кот действует — прыгает, бежит, тащит, откапывает, удерживает, падает и поднимается. «Заметил и пошёл» — не пик.
 
 ЛИЦО У СПАСАЕМОГО: кого кот спасает или кому помогает — персонаж с характером и поведением (как паникует, как не слушается, как благодарит), а не безликие «звери» и «мыши».
 
-ФИЗИКА СЕЗОНА (проверяй перед идеями): назови про себя, что реально существует на месте в этот сезон, и опирайся только на это. Всё, что вне сезона, не существует: текущая вода и видимая трава зимой невозможны — скрытое под снегом для зрителя не существует. Спящие жители не участвуют: рептилии и насекомые зимой спят — активны только млекопитающие и птицы. Каждый движимый объект имеет владельца или состояние (оставлен, забыт, унесён) — никаких объектов из ниоткуда.
+ФИЗИКА СЕЗОНА (проверяй перед идеями): назови про себя, что реально существует на месте в этот сезон, и опирайся только на это. Всё, что вне сезона, не существует: текущая вода и видимая трава зимой невозможны — скрытое под снегом для зрителя не существует. Спящие жители не участвуют: рептилии и насекомые зимой спят — активны только млекопитающие и птицы. Каждый движимый объект имеет владельца или понятное состояние (оставлен у крыльца, забыт, унесён) — никаких объектов из ниоткуда. Кот действует только тем, что на нём, или предметом с понятным владельцем и состоянием: у кота нет карманов и он не носит инструменты «просто так».
 
 УСЛОВИЯ:
 - формат поста: ${currentData.panels === "1" ? "одна панель" : "четыре панели"}
@@ -1891,127 +1893,121 @@ async function refreshStoryboard() {
 function renderStoryboard() {
   storyboardEl.innerHTML = "";
 
-  if (currentIdeaPassport) {
+  const badge = (text, bg) => `<span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;background:${bg};color:#37474f;">${escapeHtml(text)}</span>`;
+
+  const passParts = [];
+  const addPart = (label, value, bg) => { if (value) passParts.push([label, value, bg]); };
+  const g = (currentIdeaPassport && currentIdeaPassport.goal) || "";
+  const whenM = g.match(/КОГДА\s*:\s*([^;]*)/);
+  const whereM = g.match(/ГДЕ\s*:\s*([^;]*)/);
+  const whoM = g.match(/КТО\s*:\s*([^;]*)/);
+  const whyM = g.match(/ЗАЧЕМ\s*:\s*([^;]*)/);
+  const whoText = whoM ? whoM[1].trim() : "";
+  if (whenM || whereM || whoM || whyM) {
+    addPart("КОГДА", whenM ? whenM[1].trim() : "", "#e8eaf6");
+    addPart("ГДЕ", whereM ? whereM[1].trim() : "", "#e8f5e9");
+    addPart("КТО", whoText, "#fff3e0");
+    addPart("ЗАЧЕМ", whyM ? whyM[1].trim() : "", "#fce4ec");
+  } else if (g) {
+    addPart("ЦЕЛЬ", g, "#e8eaf6");
+  }
+  addPart("ЧТО МЕШАЕТ", currentIdeaPassport && currentIdeaPassport.error_or_resistance, "#ede7f6");
+  addPart("ПИК", currentIdeaPassport && currentIdeaPassport.visual_peak, "#fffde7");
+  addPart("РАЗВЯЗКА", currentIdeaPassport && currentIdeaPassport.ending_mode, "#e0f2f1");
+
+  if (passParts.length) {
     const pass = document.createElement("div");
-    pass.style.cssText = "background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:12px;margin-bottom:16px;";
-    pass.innerHTML = `
-      <div style="font-size:12px;color:#999;margin-bottom:8px;">Паспорт идеи</div>
-      ${currentIdeaPassport.goal ? `<div style="font-size:14px;margin-bottom:4px;"><strong>Цель:</strong> ${escapeHtml(currentIdeaPassport.goal)}</div>` : ""}
-      ${currentIdeaPassport.error_or_resistance ? `<div style="font-size:14px;margin-bottom:4px;"><strong>Сбой:</strong> ${escapeHtml(currentIdeaPassport.error_or_resistance)}</div>` : ""}
-      ${currentIdeaPassport.visual_peak ? `<div style="font-size:14px;margin-bottom:4px;"><strong>Пик:</strong> ${escapeHtml(currentIdeaPassport.visual_peak)}</div>` : ""}
-      ${currentIdeaPassport.ending_mode ? `<div style="font-size:14px;"><strong>Финал:</strong> ${escapeHtml(currentIdeaPassport.ending_mode)}</div>` : ""}
-    `;
+    pass.style.cssText = "background:#fff;border:1px solid #e3e3e3;border-radius:12px;padding:14px;margin-bottom:16px;";
+    pass.innerHTML =
+      `<div style="font-size:12px;color:#999;margin-bottom:10px;letter-spacing:1px;">ПАСПОРТ ИДЕИ</div>` +
+      passParts.map(pp =>
+        `<div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">` +
+        `<div style="min-width:104px;flex-shrink:0;padding-top:2px;">${badge(pp[0], pp[2])}</div>` +
+        `<div style="font-size:14px;line-height:1.45;flex:1;">${escapeHtml(pp[1])}</div>` +
+        `</div>`).join("");
     storyboardEl.appendChild(pass);
   }
 
   currentStoryboard.forEach((f, i) => {
     const block = document.createElement("div");
-    block.style.cssText = "width:100%;margin-bottom:20px;";
+    block.style.cssText = "width:100%;margin-bottom:16px;background:#fff;border:1px solid #e3e3e3;border-radius:12px;overflow:hidden;";
 
-    const card = document.createElement("div");
-    card.className = "storyboard-card";
-    const extras = [
-      f.place,
-      f.mood,
-      f.shot_size ? "план: " + f.shot_size : "",
-      f.camera_angle ? "ракурс: " + f.camera_angle : "",
-      f.focus_subject ? "фокус: " + f.focus_subject : ""
-    ].filter(Boolean).join(" · ");
-    card.innerHTML = `
-      <div class="content">
-        <strong>Кадр ${i + 1}</strong>
-        ${escapeHtml(f.action)}
-        ${extras ? `<div style="color:#666;font-size:13px;margin-top:6px;">${escapeHtml(extras)}</div>` : ""}
-      </div>
-    `;
-    block.appendChild(card);
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:#fafafa;border-bottom:1px solid #eee;";
+    const title = document.createElement("div");
+    title.style.cssText = "font-weight:800;font-size:15px;color:#333;margin-right:auto;";
+    title.textContent = "КАДР " + (i + 1);
+    head.appendChild(title);
 
-    const tRow = document.createElement("div");
-    tRow.style.cssText = "margin-top:8px;display:flex;align-items:center;gap:8px;";
-    const tLabel = document.createElement("span");
-    tLabel.style.cssText = "font-size:13px;color:#666;";
-    tLabel.textContent = "Время суток:";
-    const tSel = document.createElement("select");
-    tSel.style.cssText = "padding:4px 6px;font-size:13px;";
-    ["", "morning", "day", "evening", "night"].forEach(t => {
-      const o = document.createElement("option");
-      o.value = t;
-      o.textContent = t === "" ? "—" : TIME_RU[t];
-      tSel.appendChild(o);
-    });
-    tSel.value = f.time_of_day || "";
-    tSel.addEventListener("change", () => { f.time_of_day = tSel.value; });
-    tRow.appendChild(tLabel);
-    tRow.appendChild(tSel);
-    block.appendChild(tRow);
+    const mkSel = (labelText, pairs, cur, setter) => {
+      const wrap = document.createElement("span");
+      wrap.style.cssText = "display:flex;align-items:center;gap:4px;";
+      const lbl = document.createElement("span");
+      lbl.style.cssText = "font-size:12px;color:#888;";
+      lbl.textContent = labelText;
+      const sel = document.createElement("select");
+      sel.style.cssText = "padding:3px 6px;font-size:12px;color:#333;";
+      pairs.forEach(pair => {
+        const o = document.createElement("option");
+        o.value = pair[0];
+        o.textContent = pair[1] || "—";
+        sel.appendChild(o);
+      });
+      sel.value = cur;
+      sel.addEventListener("change", () => { setter(sel.value); });
+      wrap.appendChild(lbl);
+      wrap.appendChild(sel);
+      head.appendChild(wrap);
+    };
+    mkSel("План:", [["", ""], ["деталь", "деталь"], ["крупный", "крупный"], ["поясной", "поясной"], ["средний", "средний"], ["общий", "общий"], ["дальний", "дальний"]], SHOT_EN[f.shot_size] ? f.shot_size : "", v => { f.shot_size = v; });
+    mkSel("Ракурс:", [["", ""], ["на уровне глаз", "на уровне глаз"], ["сверху", "сверху"], ["снизу", "снизу"], ["с плеча кота", "с плеча кота"], ["из-за объекта", "из-за объекта"], ["в профиль", "в профиль"], ["фронтально", "фронтально"], ["три четверти", "три четверти"]], ANGLE_EN[f.camera_angle] ? f.camera_angle : "", v => { f.camera_angle = v; });
+    mkSel("Время:", [["", ""], ["morning", TIME_RU.morning], ["day", TIME_RU.day], ["evening", TIME_RU.evening], ["night", TIME_RU.night]], f.time_of_day || "", v => { f.time_of_day = v; });
 
-    const eRow = document.createElement("div");
-    eRow.style.cssText = "margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
-    const eLabel = document.createElement("span");
-    eLabel.style.cssText = "font-size:13px;color:#666;";
-    eLabel.textContent = "Действие:";
-    const eInput = document.createElement("input");
-    eInput.type = "text";
-    eInput.value = f.action || "";
-    eInput.style.cssText = "flex:1;padding:6px;font-size:13px;";
-    eInput.addEventListener("change", () => { f.action = eInput.value; });
-    eRow.appendChild(eLabel);
-    eRow.appendChild(eInput);
-    block.appendChild(eRow);
+    const body = document.createElement("div");
+    body.style.cssText = "padding:10px 12px;";
 
-    const sRow = document.createElement("div");
-    sRow.style.cssText = "margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
-    const sLabel = document.createElement("span");
-    sLabel.style.cssText = "font-size:13px;color:#666;";
-    sLabel.textContent = "План:";
-    const sSel = document.createElement("select");
-    sSel.style.cssText = "padding:4px 6px;font-size:13px;";
-    ["", "деталь", "крупный", "поясной", "средний", "общий", "дальний"].forEach(s => {
-      const o = document.createElement("option");
-      o.value = s;
-      o.textContent = s || "—";
-      sSel.appendChild(o);
-    });
-    sSel.value = SHOT_EN[f.shot_size] ? f.shot_size : "";
-    sSel.addEventListener("change", () => { f.shot_size = sSel.value; });
-    sRow.appendChild(sLabel);
-    sRow.appendChild(sSel);
+    if (whoText) {
+      const faces = document.createElement("div");
+      faces.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;";
+      faces.innerHTML =
+        `<span style="flex-shrink:0;padding-top:3px;">${badge("В КАДРЕ", "#fff3e0")}</span>` +
+        `<div style="font-size:13px;color:#555;line-height:1.45;">${escapeHtml(whoText)}</div>`;
+      body.appendChild(faces);
+    }
 
-    const aLabel = document.createElement("span");
-    aLabel.style.cssText = "font-size:13px;color:#666;margin-left:8px;";
-    aLabel.textContent = "Ракурс:";
-    const aSel = document.createElement("select");
-    aSel.style.cssText = "padding:4px 6px;font-size:13px;";
-    ["", "на уровне глаз", "сверху", "снизу", "с плеча кота", "из-за объекта", "в профиль", "фронтально", "три четверти"].forEach(a => {
-      const o = document.createElement("option");
-      o.value = a;
-      o.textContent = a || "—";
-      aSel.appendChild(o);
-    });
-    aSel.value = ANGLE_EN[f.camera_angle] ? f.camera_angle : "";
-    aSel.addEventListener("change", () => { f.camera_angle = aSel.value; });
-    sRow.appendChild(aLabel);
-    sRow.appendChild(aSel);
-    block.appendChild(sRow);
+    const actWrap = document.createElement("div");
+    actWrap.style.cssText = "margin-bottom:8px;";
+    const actLbl = document.createElement("div");
+    actLbl.style.cssText = "font-size:12px;color:#888;margin-bottom:4px;";
+    actLbl.textContent = "Камера и действие:";
+    const act = document.createElement("textarea");
+    act.rows = 4;
+    act.style.cssText = "width:100%;padding:8px;font-size:14px;line-height:1.45;resize:vertical;box-sizing:border-box;border:1px solid #ddd;border-radius:8px;";
+    act.value = f.action || "";
+    act.addEventListener("change", () => { f.action = act.value; });
+    actWrap.appendChild(actLbl);
+    actWrap.appendChild(act);
+    body.appendChild(actWrap);
 
-    const fRow = document.createElement("div");
-    fRow.style.cssText = "margin-top:6px;display:flex;align-items:center;gap:8px;";
-    const fLabel = document.createElement("span");
-    fLabel.style.cssText = "font-size:13px;color:#666;";
-    fLabel.textContent = "Фокус:";
+    const fWrap = document.createElement("div");
+    fWrap.style.cssText = "display:flex;align-items:center;gap:8px;";
+    const fLbl = document.createElement("span");
+    fLbl.style.cssText = "font-size:12px;color:#888;flex-shrink:0;";
+    fLbl.textContent = "Фокус:";
     const fInput = document.createElement("input");
     fInput.type = "text";
     fInput.value = f.focus_subject || "";
-    fInput.style.cssText = "flex:1;padding:6px;font-size:13px;";
+    fInput.style.cssText = "flex:1;padding:6px;font-size:13px;border:1px solid #ddd;border-radius:8px;";
     fInput.addEventListener("change", () => { f.focus_subject = fInput.value; });
-    fRow.appendChild(fLabel);
-    fRow.appendChild(fInput);
-    block.appendChild(fRow);
+    fWrap.appendChild(fLbl);
+    fWrap.appendChild(fInput);
+    body.appendChild(fWrap);
 
+    block.appendChild(head);
+    block.appendChild(body);
     storyboardEl.appendChild(block);
   });
 }
-
 approveStoryboardBtn.addEventListener("click", () => {
   initContextBar();
   approveStoryboardBtn.style.display = "none";
