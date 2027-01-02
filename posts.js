@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.2.5";
+const WIZARD_VERSION = "2.2.8";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "openai/gpt-6-luna", label: "GPT-6 Luna (по умолчанию — дешёвая)" },
@@ -72,7 +72,7 @@ function updateContextBar() {
   const parts = [
     "CATON v" + WIZARD_VERSION,
     (currentData.rubric === "os"
-      ? "Режим: оси — " + (currentData.axes.scale === "daily" ? "быт" : "город") + " · " + (currentData.axes.tension === "aww" ? "милота" : currentData.axes.tension === "suspense" ? "тревога" : "смех") + (currentData.axes.motor !== "auto" ? " · " + (MOTOR_RU[currentData.axes.motor] || currentData.axes.motor) : "")
+      ? "Режим: оси — " + (currentData.axes.scale === "daily" ? "быт" : currentData.axes.scale === "cosmic" ? "вселенная" : currentData.axes.scale === "dream" ? "сон" : "город") + " · " + (currentData.axes.tension === "aww" ? "милота" : currentData.axes.tension === "suspense" ? "тревога" : "смех") + (currentData.axes.motor !== "auto" ? " · " + (MOTOR_RU[currentData.axes.motor] || currentData.axes.motor) : "")
       : "Рубрика: " + (currentData.rubric || "не выбрана")),
     "Время: " + (currentData.timeOfDay === "any" ? "любое" : timeRu),
     "Место: " + (currentData.place === "any" ? "любое" : placeRu),
@@ -807,7 +807,7 @@ function getTextModel() {
     wrap.appendChild(sel);
     axesBox.appendChild(wrap);
   };
-  mkAxesSel("Масштаб:", "scale", [["city", "Город (кино)"], ["daily", "Быт"]]);
+  mkAxesSel("Масштаб:", "scale", [["city", "Город (кино)"], ["daily", "Быт"], ["cosmic", "Вселенная"], ["dream", "Сон"]]);
   mkAxesSel("Напряжение:", "tension", [["laugh", "Смех"], ["aww", "Милота"], ["suspense", "Тревога"]]);
   mkAxesSel("Двигатель:", "motor", [["auto", "Решит модель"], ["question", "ЗАГАДКА"], ["method", "НЕСОРОВЕРМЕННЫЙ МЕТОД"], ["pull", "ЗАТЯГИВАНИЕ"], ["expedition", "НАВЯЗАННАЯ ЭКСПЕДИЦИЯ"], ["simplify", "ЛОЖНОЕ УПРОЩЕНИЕ"], ["reflex", "ПРОВЕРКА ПО РЕФЛЕКСУ"], ["order", "ПОРЯДОК СВОИМИ РУКАМИ"], ["rival", "СОПЕРНИК"], ["chase", "ПОГОНЯ"], ["rescue", "СПАСЕНИЕ"], ["neighbor", "СОСЕД СО СВОЕЙ ЖИЗНЬЮ"]]);
   rubricSelect.parentNode.insertBefore(axesBox, rubricSelect.nextSibling);
@@ -817,11 +817,27 @@ function getTextModel() {
   diceBtn.style.cssText = "width:100%;padding:10px;margin-top:6px;background:#37474f;color:#ffffff;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:14px;";
   diceBtn.addEventListener("click", () => {
     const rnd = arr => arr[Math.floor(Math.random() * arr.length)];
-    currentData.axes.scale = rnd(["city", "daily"]);
+    currentData.axes.scale = rnd(["city", "daily", "cosmic", "dream"]);
     currentData.axes.tension = rnd(["laugh", "aww", "suspense"]);
     const concrete = Object.keys(MOTOR_RU).filter(k => k !== "auto");
     currentData.axes.motor = Math.random() < 0.34 ? "auto" : rnd(concrete);
     axesSels.forEach(sel => { sel.value = currentData.axes[sel.dataset.key]; });
+    // Кадры — всегда 4
+    if (panelSelect.querySelector('option[value="4"]')) panelSelect.value = "4";
+    currentData.panels = "4";
+    // Время — случайное конкретное (ивент не трогаем)
+    const timeOpts = ["morning", "day", "evening", "night"].filter(t => timeOfDaySelect.querySelector('option[value="' + t + '"]'));
+    if (timeOpts.length) { currentData.timeOfDay = rnd(timeOpts); timeOfDaySelect.value = currentData.timeOfDay; }
+    // Место — случайное конкретное
+    const placeOpts = Array.from(placeSelect.options).map(o => o.value).filter(v => v && v !== "any");
+    if (placeOpts.length) { currentData.place = rnd(placeOpts); placeSelect.value = currentData.place; }
+    // Регистр — случайный из auto/герой/комик
+    currentData.register = rnd(["auto", "hero", "comic"]);
+    rgSel.value = currentData.register;
+    // Вёрстка — случайный шаблон (не auto)
+    const lyKeys = Array.from(lySel.options).map(o => o.value).filter(v => v !== "auto");
+    if (lyKeys.length) { currentData.layout = rnd(lyKeys); lySel.value = currentData.layout; }
+    // Рубрику (оси) и подписчиков не трогаем; ивент не трогаем
     initContextBar();
   });
   axesBox.insertBefore(diceBtn, axesBox.firstChild);
@@ -922,7 +938,7 @@ async function surpriseMe() {
     panelSelect.value = panels;
     const placeRu = (placeFind(currentData.place) || {}).ru || "";
     const ax = currentData.axes || { scale: "city", tension: "laugh", motor: "auto" };
-    const scaleRu = ax.scale === "daily" ? "быт" : "город";
+    const scaleRu = ax.scale === "daily" ? "быт" : ax.scale === "cosmic" ? "вселенная" : ax.scale === "dream" ? "сон" : "город";
     const tensionRu = ax.tension === "aww" ? "милота" : ax.tension === "suspense" ? "тревога" : "смех";
     const motorRu = MOTOR_RU[ax.motor] || ax.motor;
     st.textContent = "думаю... (оси: " + scaleRu + " · " + tensionRu + " · " + motorRu + (placeRu ? " · " + placeRu : "") + ")";
@@ -990,7 +1006,7 @@ nextBtn.addEventListener("click", () => {
   const timeRu = TIME_RU[currentData.timeOfDay] || "";
   const placeRu = (placeFind(currentData.place) || {}).ru || "";
   displayRubric.textContent =
-    [(currentData.rubric === "os" ? "Оси: " + (currentData.axes.scale === "daily" ? "быт" : "город") + " · " + (currentData.axes.tension === "aww" ? "милота" : currentData.axes.tension === "suspense" ? "тревога" : "смех") : currentData.rubric), currentData.timeOfDay !== "any" ? timeRu : "", currentData.place !== "any" ? placeRu : ""].filter(Boolean).join(" · ")
+    [(currentData.rubric === "os" ? "Оси: " + (currentData.axes.scale === "daily" ? "быт" : currentData.axes.scale === "cosmic" ? "вселенная" : currentData.axes.scale === "dream" ? "сон" : "город") + " · " + (currentData.axes.tension === "aww" ? "милота" : currentData.axes.tension === "suspense" ? "тревога" : "смех") : currentData.rubric), currentData.timeOfDay !== "any" ? timeRu : "", currentData.place !== "any" ? placeRu : ""].filter(Boolean).join(" · ")
     + (currentData.rubric === "Подписчики" ? " · " + currentData.subscribers + " подписчик(ов)" : "");
   initContextBar();
 
@@ -1012,6 +1028,10 @@ function osFormulaRu() {
   const a = currentData.axes || (currentData.axes = { scale: "city", tension: "laugh", motor: "auto" });
   const scale = a.scale === "daily"
     ? "МАСШТАБ: БЫТ — малый мир: вещи, привычки, микрособытия; объекты по масштабу не больше кота."
+    : a.scale === "cosmic"
+    ? "МАСШТАБ: ВСЕЛЕННАЯ — масштаб неба и мира: луна, звёзды, северное сияние, огромные пространства; кино в размере неба над кварталом, а не в размере кота; почва не рвётся: это по-прежнему обычный городок зверей, без космических кораблей и фантастики."
+    : a.scale === "dream"
+    ? "МАСШТАБ: СОН — сновидческая сцена; ОБЯЗАТЕЛЬНЫЙ КАДР-РАМКА: один из кадров (первый или последний) — кот ложится спать или просыпается, этот кадр обозначает сон зрителю; внутри сна физика свободна: небо ниже, лестница уходит в облака, снег летит вверх — это изображение сновидения, и оно не обязано быть объяснимым."
     : "МАСШТАБ: ГОРОД (КИНО) — событие значимо для мира и по масштабу не меньше кота, а лучше больше него; проверка: «если это постер фильма — его пойдут смотреть?» Пуговицы, пятна, оградки — уровень быта, не сюда.";
   const tension = a.tension === "aww"
     ? "НАПРЯЖЕНИЕ: МИЛОТА — цель тёплый «ааа»-эффект, ярко выраженный; смех не обязателен."
@@ -1031,7 +1051,7 @@ function rubricCtx(r) {
     const aww = a.tension === "aww";
     const susp = a.tension === "suspense";
     return {
-      label: "Оси: " + (a.scale === "daily" ? "быт" : "город") + " · " + (aww ? "милота" : susp ? "тревога" : "смех"),
+      label: "Оси: " + (a.scale === "daily" ? "быт" : a.scale === "cosmic" ? "вселенная" : a.scale === "dream" ? "сон" : "город") + " · " + (aww ? "милота" : susp ? "тревога" : "смех"),
       formula: "СБОРКА ПО ОСЯМ:\n" + osFormulaRu(),
       engine: "двигатель по оси (см. формулу осей)",
       negative: "",
@@ -1142,6 +1162,7 @@ ${testBlock}
 
 КАРКАСЫ КОМЕДИЙНОГО МОТОРА (каждый мотор принадлежит одному каркасу; минимум 3 из 12 моторов — на каркасе ЗАГАДКА):
 - ЗАГАДКА: в мире есть странность или пропажа — что-то не там, не видно, ведёт себя не так → кот проводит ряд проверок с полной серьёзностью (смешные места, позы, методы) → физическая разгадка, объясняющая странность → вердикт или выполнение
+- РИСУЕМЫЙ ДЕТЕКТИВ: кот МОЖЕТ мыслить, решать загадки и вычислять — он детектив, ограничений на ум нет; но каждый умственный ход обязан иметь видимый носитель в кадре: мерит кромку палкой, сопоставляет две точки взгляда, помечает мелом, щурится на свет, ведёт взглядом от причины к следствию; «вычислил закономерность» — нормально, если видно КАК он это делает; если звено истории нельзя нарисовать — его не существует; каждое звено — фотогеничное и кинематографичное.
 - НЕСОРОВЕРМЕННЫЙ МЕТОД: малая цель → чрезмерно тяжёлый, сложный или торжественный способ → способ сам создаёт новую проблему → финал
 - ЛОЖНОЕ УПРОЩЕНИЕ: кот упрощает трудность → упрощение ломает скрытую зависимость → она раскрывается
 - ПРОВЕРКА ПО РЕФЛЕКСУ: кот действует по привычке → среда изменилась и не отвечает как раньше → осознание и вердикт
@@ -1312,7 +1333,7 @@ function buildPackIdeasPrompt(motors) {
 ${registerPackBlock}
 
 СТРУКТУРА ФИЛЬМА (обязательна в каждой идее, поля заполняются все): КОГДА (время и сезон) / ГДЕ (место и его физика в сезоне) / КТО (кот и каждый персонаж — с занятием и мотивом) / ЗАЧЕМ (желание или долг кота) / ЧТО МЕШАЕТ (одна сила) / КАК (один каркас) / ЦЕНА (усилие или риск) / ПИК (объяснимая физика, кот действует) / РАЗВЯЗКА (меняет мир).
-Пустое поле или противоречие сезону и месту — идея отклоняется. Одна идея — одна цепочка причин: склейка двух несвязанных событий («ловил венок и спасал хорька») — отклонить. Спасаемые — персонажи с занятием и характером. Проверка: перескажи идею как «однажды кот…».
+Пустое поле или противоречие сезону и месту — идея отклоняется. Одна идея — одна цепочка причин: склейка двух несвязанных событий («ловил венок и спасал хорька»). РИСУЕМЫЙ ДЕТЕКТИВ: кот может мыслить, решать и вычислять, но каждый умственный ход имеет видимый носитель в кадре (действие, жест, инструмент, сопоставление); звенья, которые нельзя нарисовать, не существуют; всё — фотогенично и кинематографично — отклонить. Спасаемые — персонажи с занятием и характером. Проверка: перескажи идею как «однажды кот…».
 
 УСЛОВИЯ СЦЕНЫ:
 - формат: ${currentData.panels === "1" ? "зарисовка, 1 панель" : "комикс, 4 панели"}
