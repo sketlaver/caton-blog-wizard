@@ -13,7 +13,7 @@
 // сначала смешное ядро, потом сцена, потом кадры, потом арт.
 // ============================================================
 
-const WIZARD_VERSION = "2.2.9";
+const WIZARD_VERSION = "2.2.11";
 // v2.1.0: текстовые модели — дипсик по умолчанию, GPT-6 Luna и GPT-5.4 по требованию
 CONFIG.TEXT_MODELS = [
   { id: "openai/gpt-6-luna", label: "GPT-6 Luna (по умолчанию — дешёвая)" },
@@ -1320,6 +1320,15 @@ function buildPackIdeasPrompt(motors) {
   const placeRu = currentData.place !== "any" ? ((placeFind(currentData.place) || {}).ru || currentData.place) : "";
   const placeDesc = currentData.place !== "any" ? placeDescription(currentData.place) : "";
 
+  const packSixthBlock = `ШЕСТАЯ ИДЕЯ (СВОБОДНАЯ СЦЕНА) — только для шестой идеи:
+- ниже идёт СПИСОК МЕСТ. Этап 1: сначала оси (масштаб, напряжение, двигатель). Этап 2: реши, какое место из списка лучше всего подходит по смыслу (спасение вряд ли в спальне; загадка ищет место со странностью; путешествие — в масштабе природы). Этап 3: собери идею в этой локации.
+- реквизит выбранного места читается ПОЗЖЕ, при раскадровке; здесь полные описания мест не даются — опирайся на типовой реквизит такой локации и не выдумывай лишнего.
+- правила те же: сезонная физика, объекты с владельцем или состоянием, строгие поля, рисуемость.
+- первая строка текста шестой идеи: «Место: <название из списка>».
+- в паспорте шестой идеи поле place = это название; в паспортах пяти обычных идей place = текущее место из УСЛОВИЙ.
+СПИСОК МЕСТ:
+${activePlaces().map(p => "- " + p.ru).join("\n")}`;
+
   const motorsText = motors.map((m, i) =>
     `${i + 1}. goal: ${m.goal}; error_or_resistance: ${m.error_or_resistance}; visual_peak: ${m.visual_peak}; ending_mode: ${m.ending_mode}; why_not_banal: ${m.why_not_banal}`
   ).join("\n");
@@ -1346,12 +1355,12 @@ ${registerPackBlock}
 - ОБЪЕКТЫ И ПОЧВА: объекты можно вводить, если они существуют в этом месте и сезоне либо сюжет объясняет их появление; объект-однодневка под гэг — противоречие
 ${placeDesc ? `- описание места:
 ${placeDesc}
-` : ""}
+` : ""}${packSixthBlock}
 ${holidayEnabled ? holidayBlockRu() : ""}
 
 ПРАВИЛА:
 - сначала отбракуй моторы класса C: размытые, банальные, плохо рисуемые
-- выбери 5 лучших моторов классов A/B
+- выбери 5 лучших моторов классов A/B и добавь шестую идею — СВОБОДНУЮ СЦЕНУ (правило ниже)
 - каждая идея — мини-история, а не одиночная сцена: в основе каркас (загадка, несоразмерный способ, ложное упрощение, проверка по рефлексу или раскрытие скрытой зависимости); «дело + одна помеха + оправдание» — не идея
 ${r === "Дневниковые зарисовки" ? "- исключение для этой рубрики: идея может быть застывшим состоянием без сюжета" : "- идея на каркасе ЗАГАДКА содержит коротко все три слоя: странность, путь, разгадку"}
 - ТЕСТ ОТБОРА (каждая идея обязана пройти все пункты):
@@ -1370,6 +1379,8 @@ ${sysTest}
 - если формат 4 панели: идея должна легко раскладываться в 4 фазы, но сама фраза остаётся короткой
 
 ДЛЯ КАЖДОЙ ИДЕИ ДАЙ ПАСПОРТ:
+- place (название места этой идеи: текущее место из УСЛОВИЙ или место шестой идеи)
+- price (цена: усилие или риск кота)
 - role_of_caton
 - goal
 - error_or_resistance
@@ -1389,6 +1400,8 @@ ${motorsText}
       "title": "заголовок",
       "text": "идея",
       "passport": {
+        "place": "<название места этой идеи>",
+        "price": "<цена: усилие или риск кота>",
         "role_of_caton": "...",
         "goal": "...",
         "error_or_resistance": "...",
@@ -1401,7 +1414,7 @@ ${motorsText}
     }
   ]
 }
-Верни ровно 5 идей.`;
+Верни ровно 6 идей: пять лучших моторов как обычные идеи (место из УСЛОВИЙ) и шестую — свободную сцену.`;
 }
 
 function buildIdeaRepairPrompt(badIdeas) {
@@ -1436,6 +1449,8 @@ ${list}
       "title": "...",
       "text": "...",
       "passport": {
+        "place": "...",
+        "price": "...",
         "role_of_caton": "...",
         "goal": "...",
         "error_or_resistance": "...",
@@ -1455,6 +1470,8 @@ function sanitizePassport(p) {
   p = p || {};
   return {
     role_of_caton: String(p.role_of_caton || "").trim(),
+    place: String(p.place || "").trim(),
+    price: String(p.price || "").trim(),
     goal: String(p.goal || "").trim(),
     error_or_resistance: String(p.error_or_resistance || "").trim(),
     visual_peak: String(p.visual_peak || "").trim(),
@@ -1501,6 +1518,7 @@ function normalizeIdeas(arr) {
 
 async function generateIdeaPack() {
   if (currentData.place !== "any") await ensurePlaceDescriptions([currentData.place]);
+  try { await ensurePlaceDescriptions(activePlaces().map(p => p.name)); } catch (e) {}
 
   const motorsRes = await zvenoFetch("text", {
     model: getTextModel(),
@@ -1519,7 +1537,7 @@ async function generateIdeaPack() {
 
   if (packed.length < 5) throw new Error("не удалось собрать 5 идей");
 
-  const weak = packed
+  const weak = packed.slice(0, 5)
     .map((idea, idx) => ({ idx, score: localIdeaHeuristicScore(idea), idea }))
     .sort((a, b) => a.score - b.score)
     .slice(0, 2)
@@ -1537,12 +1555,18 @@ async function generateIdeaPack() {
     });
   }
 
-  packed = normalizeIdeas(packed)
+  packed = normalizeIdeas(packed);
+  let freeIdea = null;
+  if (packed.length >= 6) {
+    freeIdea = packed[5];
+    packed = packed.slice(0, 5);
+  }
+  packed = packed
     .sort((a, b) => localIdeaHeuristicScore(b) - localIdeaHeuristicScore(a))
     .slice(0, 5);
 
   if (packed.length < 5) throw new Error("после редакции осталось меньше 5 идей");
-  return packed;
+  return freeIdea ? packed.concat([freeIdea]) : packed;
 }
 
 async function refreshIdeas() {
@@ -1593,7 +1617,9 @@ function renderIdeas() {
 
     const t = document.createElement("div");
     t.style.cssText = "font-weight:600;font-size:14px;margin-bottom:2px;";
-    t.textContent = idea.title || `Идея ${idx + 1}`;
+    const curRu = currentData.place !== "any" ? ((placeFind(currentData.place) || {}).ru || currentData.place) : "";
+    const isFree = currentData.place !== "any" && idea.passport && idea.passport.place && idea.passport.place !== curRu;
+    t.textContent = (idea.title || `Идея ${idx + 1}`) + (isFree ? "  · свободная сцена" : "");
     box.appendChild(t);
 
     const p = document.createElement("div");
@@ -1687,6 +1713,11 @@ function buildStoryboardPrompt() {
 
   const pp = currentIdeaPassport || {};
 
+  const ideaPlaceRu = (pp.place || "").trim();
+  const ideaPlaceName = ideaPlaceRu ? ((activePlaces().find(p => p.ru === ideaPlaceRu) || {}).name || "") : "";
+  const effPlaceRu = ideaPlaceRu || placeRu;
+  const effPlaceDesc = ideaPlaceName ? (placeDescription(ideaPlaceName) || placeDesc) : placeDesc;
+
   const layoutBlock = currentData.layout && currentData.layout !== "auto"
     ? `ВЁРСТКА (страница) — ЗАДАНА ВЛАДЕЛЬЦЕМ:
 - используй РОВНО шаблон ${currentData.layout} из библиотеки ниже; НЕ выбирай другой шаблон
@@ -1719,6 +1750,7 @@ ${LAYOUT_LIBRARY.map(x => "- " + x.ru).join("\n")}`;
 - role_of_caton: ${pp.role_of_caton || ""}
 - goal: ${pp.goal || ""}
 - error_or_resistance: ${pp.error_or_resistance || ""}
+- price: ${pp.price || ""}
 - visual_peak: ${pp.visual_peak || ""}
 - ending_mode: ${pp.ending_mode || ""}
 - why_this_is_not_banal: ${pp.why_this_is_not_banal || ""}
@@ -1733,9 +1765,10 @@ ${LAYOUT_LIBRARY.map(x => "- " + x.ru).join("\n")}`;
 - формат: ${singlePanel ? "1 панель" : "4 панели"}
 - сезон: ${season}
 - время суток: ${currentData.timeOfDay === "any" ? "можно выбрать, но держать последовательно" : TIME_RU[currentData.timeOfDay]}
-- место (почва): ${currentData.place === "any" ? "можно выбрать" : placeRu}
-${placeDesc ? `- описание места:
-${placeDesc}
+- ФИЗИКА СЕЗОНА (проверяй перед кадрами): опирайся только на то, что реально существует на месте в этот сезон; всё вне сезона не существует: текущая вода и видимая трава зимой невозможны — скрытое под снегом для зрителя не существует; рептилии и насекомые зимой спят — активны млекопитающие и птицы; у кота нет карманов, инструменты — только с понятным владельцем и состоянием.
+- место (почва): ${currentData.place === "any" ? "можно выбрать" : effPlaceRu}
+${effPlaceDesc ? `- описание места:
+${effPlaceDesc}
 ` : ""}
 ${holidayEnabled ? holidayBlockRu() : ""}
 ${r === "Подписчики" ? `- подписчики: ${currentData.subscribers || 1}, режим: ${subscribersRegime()}` : ""}
@@ -1743,12 +1776,17 @@ ${r === "Подписчики" ? `- подписчики: ${currentData.subscrib
 ПРАВИЛА КАДРИРОВАНИЯ:
 - у каждого кадра одно простое состояние
 - кадры связаны причинно
+- кадр служит истории, а не витрине кота: кадр может быть БЕЗ кота, с ЧАСТЬЮ кота (лапа, передающая вещь, хвост из-за дерева) или с котом в беде — если это несёт историю (застревание, помеха, следствие, передача); красивая пустая сцена-магнит и самый простой вариант не принимаются; кадр пика всегда с котом — там его действие и цена
 - не распыляйся: один сильный визуальный центр
-- кадр 1: ясная завязка намерения
+- ЯКОРЬ КАДРА (обязательное поле anchor в каждом кадре): один факт механики кадра — то, без чего смысл кадра ломается; 1 факт + 2–3 конкретных наблюдаемых признака + требование ясной видимости («лапа затянута в петле, верёвка натянута вверх, тело ниже петли — связь должна быть отчётливо читаема»); один якорь на кадр; план кадра обязан давать якорю экранный вес — мелкую механику не прятать в дальний план.
+- СЦЕНА (action) — свободное описание остального: свет, фон, настроение, движение; сцена не дублирует якорь и не превращается в чек-лист — чем свободнее, тем красивее кадр.
+- ЗАПРЕТЫ — только как анти-подмена против известного шаблонного промаха: одна короткая строка после якоря («не заменять ситуацию на ворону, спокойно сидящую на ветку»); позитивное описание сильнее запрета.
+- кадр 1: завязка истории; если история построена на застревании, зажиме или пропаже — кадр 1 это крупный или детальный план САМОГО ЗАСТРЕВАНИЯ («ворона висит на верёвке одной лапой, петля видна, тело ниже ветки»), без конкурирующих объектов; инструмент кота в кадре 1 не появляется — он входит в кадр действия позже
 - кадр 2: видимая помеха или рост неловкости
 - кадр 3: visual_peak в полную силу
 - при 4 кадрах: кадр 3 не должен повторять действие или сбой кадра 2 — если в кадре 2 кот уже споткнулся, промахнулся или съехал, кадр 3 показывает РАЗВИТИЕ этой неприятности или новый поворот, а не то же самое движение второй раз
 - кадр 4: достоинство восстановлено по ending_mode
+- настроение финала совпадает с достоинством: освобождённый или решённое — спокойно (расправленные крылья, ровный полёт), не паника и не бегство
 - если 1 панель: сразу давай пик ситуации, без пролога
 
 ЧИСТАЯ СИСТЕМА РАСКАДРОВКИ:
@@ -1766,7 +1804,9 @@ ${holidayEnabled && holidayActive() ? "- праздничный период а�
 ПРАВИЛА ДЛЯ ХУДОЖНИКА:
 - action должен быть физически рисуемым
 - place — коротко и по делу
-- mood — простая рисуемая эмоция кота одним словом или короткой фразой («тревожно», «сосредоточен», «удивлён», «обрадован»); без детальной анатомии лица; главное — эмоции различаются от кадра к кадру
+- mood — простая рисуемая эмоция кота одним словом или короткой фразой («тревожно», «сосредоточен», «удивлён», «обрадован»); без детальной анатомии лица
+- КОНТРОЛЬНЫЕ ВОПРОСЫ МОРДЫ (ответь про себя перед выбором mood каждого кадра): если кот в регистре ГЕРОЯ — какая у него морда в этом кадре и что она рисует?; если кадр в режиме КОМИКА — какая морда (уверенный, смущённый, застывший)?; если в сцене есть страх — какая морда в этом кадре (испуг, замирание, оглядка)?
+- морды меняются по сюжету: одна и та же эмоция в соседних кадрах запрещена, если это не сознательный приём
 - избегай литературности
 - не добавляй людей
 - если в кадре есть другое животное, оно должно быть видно
@@ -1808,6 +1848,7 @@ ${singlePanel
 {
   "scene": {"season_details": "english short scene-wide season details"},
   "frame1": {
+    "anchor": "якорь кадра: факт механики кадра, 1 факт + 2–3 конкретных наблюдаемых признака + требование ясной видимости",
     "action": "...",
     "place": "...",
     "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
@@ -1823,6 +1864,7 @@ ${singlePanel
   "scene": {"season_details": "english short scene-wide season details"},
   "layout": "name in English and panel placement",
   "frame1": {
+    "anchor": "якорь кадра: факт механики кадра, 1 факт + 2–3 конкретных наблюдаемых признака + требование ясной видимости",
     "action": "...",
     "place": "...",
     "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
@@ -1833,6 +1875,7 @@ ${singlePanel
     "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"
   },
   "frame2": {
+    "anchor": "якорь кадра: факт механики кадра, 1 факт + 2–3 конкретных наблюдаемых признака + требование ясной видимости",
     "action": "...",
     "place": "...",
     "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
@@ -1843,6 +1886,7 @@ ${singlePanel
     "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"
   },
   "frame3": {
+    "anchor": "якорь кадра: факт механики кадра, 1 факт + 2–3 конкретных наблюдаемых признака + требование ясной видимости",
     "action": "...",
     "place": "...",
     "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
@@ -1853,6 +1897,7 @@ ${singlePanel
     "cinematic_accent": "none|impact|world_falloff|epic_wide|silhouette_finish|spotlight_focus"
   },
   "frame4": {
+    "anchor": "якорь кадра: факт механики кадра, 1 факт + 2–3 конкретных наблюдаемых признака + требование ясной видимости",
     "action": "...",
     "place": "...",
     "mood": "one simple drawable emotion of CATON (e.g. worried, focused, startled, relieved), distinct in each panel",
@@ -1875,7 +1920,9 @@ async function refreshStoryboard() {
   genStoryboardBtn.disabled = true;
 
   try {
-    if (currentData.place !== "any") await ensurePlaceDescriptions([currentData.place]);
+    const passPlaceRu = ((currentIdeaPassport && currentIdeaPassport.place) || "").trim();
+    const passPlaceName = passPlaceRu ? ((activePlaces().find(p => p.ru === passPlaceRu) || {}).name || "") : "";
+    await ensurePlaceDescriptions([currentData.place, passPlaceName].filter(Boolean));
 
     const data = await zvenoFetch("text", {
       model: getTextModel(),
@@ -1889,6 +1936,7 @@ async function refreshStoryboard() {
     currentStoryboard = Array.from({ length: panelCount }, (_, idx) => {
       const i = idx + 1;
       return {
+        anchor: sb[`frame${i}`]?.anchor || "",
         action: sb[`frame${i}`]?.action || "",
         place: sb[`frame${i}`]?.place || "",
         mood: sb[`frame${i}`]?.mood || "",
@@ -1936,6 +1984,7 @@ function renderStoryboard() {
     addPart("ЦЕЛЬ", g, "#e8eaf6");
   }
   addPart("ЧТО МЕШАЕТ", currentIdeaPassport && currentIdeaPassport.error_or_resistance, "#ede7f6");
+  addPart("ЦЕНА", currentIdeaPassport && currentIdeaPassport.price, "#e3f2fd");
   addPart("ПИК", currentIdeaPassport && currentIdeaPassport.visual_peak, "#fffde7");
   addPart("РАЗВЯЗКА", currentIdeaPassport && currentIdeaPassport.ending_mode, "#e0f2f1");
 
@@ -1997,6 +2046,22 @@ function renderStoryboard() {
         `<span style="flex-shrink:0;padding-top:3px;">${badge("В КАДРЕ", "#fff3e0")}</span>` +
         `<div style="font-size:13px;color:#555;line-height:1.45;">${escapeHtml(whoText)}</div>`;
       body.appendChild(faces);
+    }
+
+    if (f.anchor) {
+      const ancWrap = document.createElement("div");
+      ancWrap.style.cssText = "margin-bottom:8px;";
+      const ancLbl = document.createElement("div");
+      ancLbl.style.cssText = "font-size:12px;color:#888;margin-bottom:4px;";
+      ancLbl.textContent = "Якорь:";
+      const anc = document.createElement("textarea");
+      anc.rows = 3;
+      anc.style.cssText = "width:100%;padding:8px;font-size:14px;line-height:1.45;resize:vertical;box-sizing:border-box;border:1px solid #ddd;border-radius:8px;";
+      anc.value = f.anchor || "";
+      anc.addEventListener("change", () => { f.anchor = anc.value; });
+      ancWrap.appendChild(ancLbl);
+      ancWrap.appendChild(anc);
+      body.appendChild(ancWrap);
     }
 
     const actWrap = document.createElement("div");
@@ -2125,6 +2190,7 @@ function collectRuPieces() {
     });
   }
   currentStoryboard.forEach((f, i) => {
+    if (f.anchor) pieces.push({ key: `f${i}_anchor`, text: f.anchor });
     if (f.action) pieces.push({ key: `f${i}_action`, text: f.action });
     if (f.place) pieces.push({ key: `f${i}_place`, text: f.place });
     if (f.mood) pieces.push({ key: `f${i}_mood`, text: f.mood });
@@ -2175,7 +2241,10 @@ const ANGLE_EN = { "на уровне глаз": "eye-level view", "сверху
 function buildFramesText(T) {
   T = T || {};
   return currentStoryboard.map((f, i) => {
-    const parts = [`frame ${i + 1}: ${T[`f${i}_action`] || f.action}`];
+    const anchor = T[`f${i}_anchor`] || f.anchor || "";
+    const parts = [];
+    if (anchor) parts.push(`VISUAL ANCHOR (must be clearly visible, exactly as described): ${anchor}`);
+    parts.push(`frame ${i + 1}: ${T[`f${i}_action`] || f.action}`);
     if (f.shot_size) parts.push(`shot: ${SHOT_EN[f.shot_size] || f.shot_size}`);
     if (f.camera_angle) parts.push(`camera: ${ANGLE_EN[f.camera_angle] || f.camera_angle}`);
     if (f.focus_subject) parts.push(`focus: ${T[`f${i}_focus`] || f.focus_subject}`);
@@ -2277,6 +2346,7 @@ SECONDARY:
 
 BRAND SIGN:
 The red neon sign "CATON" must be visible exactly once somewhere naturally in the image.
+- The sign is background world detail: never in the center of the peak panel, never dominating attention over the story.
 
 CHARACTER:
 ${getCatReference()}
@@ -2292,6 +2362,7 @@ The final reference image is style-only. Take only rendering language from it, n
 
 SCENE:
 - season: ${SEASON_EN[seasonOf(new Date().getMonth() + 1)]} — MANDATORY. Open locations must match the season: in winter the outdoors is fully snow-covered except spots where snow does not settle (cliffs, trodden paths); interiors stay exactly as described; the view through windows follows the season
+- SEASON PHYSICS: draw only what actually exists in this season at this place: in winter there is no visible grass (it is hidden under snow) and no running water; reptiles and insects are asleep, only mammals and birds are active.
 - ${singleTime ? `same time of day in all panels: ${singleTime}` : "time of day follows each frame separately"}
 - holiday mode: ${holidayEnabled && holidayActive() ? "active" : "inactive"}
 - storyboard season details: ${T.seasonDetails || currentScene.seasonDetails || "none — the code-set season above is MANDATORY, do not drift from it"}
@@ -2353,7 +2424,9 @@ generateComicBtn.addEventListener("click", async () => {
   generateComicBtn.disabled = true;
 
   let placeRefs = getPlaceRefs(3);
-  try { await ensurePlaceDescriptions([currentData.place].concat(placeRefs.map(p => p.name)).filter(Boolean)); } catch (e) {}
+  const passPlaceRu3 = ((currentIdeaPassport && currentIdeaPassport.place) || "").trim();
+  const passPlaceName3 = passPlaceRu3 ? ((activePlaces().find(p => p.ru === passPlaceRu3) || {}).name || "") : "";
+  try { await ensurePlaceDescriptions([currentData.place, passPlaceName3].concat(placeRefs.map(p => p.name)).filter(Boolean)); } catch (e) {}
 
   let T = null;
   try { T = await translateToEn(); } catch (e) {}
